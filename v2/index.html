@@ -17,7 +17,11 @@
       <p id="status" class="status" role="status">Abra um arquivo CBZ ou CBR para começar a ler.</p>
       <footer id="document" class="document" hidden>
         <span id="document-title" class="document-title"></span>
-        <span id="page-count" class="page-count"></span>
+        <nav class="page-navigation" aria-label="Navegação de páginas">
+          <button id="previous-page" type="button" aria-keyshortcuts="ArrowLeft PageUp">Anterior</button>
+          <span id="page-count" class="page-count" aria-live="polite" aria-atomic="true"></span>
+          <button id="next-page" type="button" aria-keyshortcuts="ArrowRight PageDown">Próxima</button>
+        </nav>
       </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>

@@ -50,7 +50,8 @@ button {
 
 button:hover:enabled { background: #edf7c4; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-button:disabled { opacity: .65; cursor: wait; }
+button:disabled { opacity: .65; cursor: default; }
+#open-comic:disabled { cursor: wait; }
 
 kbd {
   padding: .05rem .3rem;
@@ -105,6 +106,7 @@ kbd {
 
 .document {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
   padding: .6rem 1.5rem;
@@ -119,4 +121,28 @@ kbd {
   white-space: nowrap;
 }
 
-.page-count { flex: none; }
+.page-navigation {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .65rem;
+}
+
+.page-navigation button {
+  padding: .3rem .55rem;
+  border-color: var(--border);
+  background: #191a16;
+  color: #eeeee8;
+}
+
+.page-navigation button:hover:enabled {
+  border-color: var(--muted);
+  background: #272920;
+}
+
+.page-count {
+  flex: none;
+  min-width: 7.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,4 +1,4 @@
-import { openComic, pageUrl } from './api';
+import { openComic, pageUrl, type OpenedComic } from './api';
 
 const openingErrors = new Map([
   ['fileNotFound', 'O arquivo não foi encontrado.'],
@@ -19,57 +19,141 @@ function getElement<T extends HTMLElement>(id: string): T {
 
 export function mountReader(): void {
   const openButton = getElement<HTMLButtonElement>('open-comic');
+  const previousButton = getElement<HTMLButtonElement>('previous-page');
+  const nextButton = getElement<HTMLButtonElement>('next-page');
   const stage = getElement('stage');
   const status = getElement('status');
   const documentInfo = getElement('document');
   const title = getElement('document-title');
   const pageCount = getElement('page-count');
 
-  async function chooseComic(): Promise<void> {
-    if (openButton.disabled) return;
-    openButton.disabled = true;
-    stage.setAttribute('aria-busy', 'true');
+  let comic: OpenedComic | null = null;
+  let selectedPage = 0;
+  let displayedPage: number | null = null;
+  let pendingPage: number | null = null;
+  let opening = false;
+  let rendering = false;
+
+  function showStatus(message: string): void {
+    status.textContent = message;
+    status.hidden = message === '';
+  }
+
+  function updateControls(): void {
+    openButton.disabled = opening;
+    previousButton.disabled = opening || selectedPage === 0;
+    nextButton.disabled = opening || !comic || selectedPage >= comic.pageCount - 1;
+    stage.setAttribute('aria-busy', String(opening || rendering));
+  }
+
+  async function renderPendingPages(): Promise<void> {
+    if (rendering) return;
+    rendering = true;
+    updateControls();
 
     try {
-      const comic = await openComic();
-      if (!comic) return;
+      // Only one page decodes at a time. Rapid input replaces the queued target.
+      while (comic && pendingPage !== null) {
+        const requestedComic = comic;
+        const page = pendingPage;
+        pendingPage = null;
+        if (page === displayedPage) {
+          showStatus('');
+          continue;
+        }
 
-      stage.replaceChildren();
-      documentInfo.hidden = true;
-      status.hidden = false;
-      status.textContent = 'Carregando a primeira página…';
+        const pageNumber = page + 1;
+        showStatus(`Carregando página ${pageNumber}…`);
+        const image = new Image();
+        image.alt = `Página ${pageNumber} de ${requestedComic.title}`;
+        image.src = pageUrl(requestedComic.sessionId, page);
+        try {
+          await image.decode();
+        } catch {
+          if (comic === requestedComic && selectedPage === page) {
+            showStatus(`Não foi possível exibir a página ${pageNumber}.`);
+          }
+          continue;
+        }
+        if (comic !== requestedComic || selectedPage !== page) continue;
 
-      const image = new Image();
-      image.alt = `Primeira página de ${comic.title}`;
-      image.src = pageUrl(comic.sessionId, 0);
-      try {
-        await image.decode();
-      } catch {
-        status.textContent = 'Não foi possível exibir a primeira página do quadrinho.';
-        return;
+        stage.replaceChildren(image);
+        displayedPage = page;
+        pageCount.textContent = `Página ${pageNumber} de ${requestedComic.pageCount}`;
+        showStatus('');
       }
+    } finally {
+      rendering = false;
+      updateControls();
+    }
+  }
 
-      stage.replaceChildren(image);
+  function selectPage(page: number): void {
+    if (!comic || page < 0 || page >= comic.pageCount) return;
+    selectedPage = page;
+    pendingPage = page;
+    updateControls();
+    void renderPendingPages();
+  }
+
+  async function chooseComic(): Promise<void> {
+    if (opening) return;
+    opening = true;
+    updateControls();
+
+    try {
+      const openedComic = await openComic();
+      if (!openedComic) return;
+
+      comic = openedComic;
+      displayedPage = null;
+      stage.replaceChildren();
       title.textContent = comic.title;
       title.title = comic.title;
-      pageCount.textContent = `Página 1 de ${comic.pageCount}`;
+      pageCount.textContent = `${comic.pageCount} páginas`;
       documentInfo.hidden = false;
-      status.hidden = true;
+      selectPage(0);
     } catch (error) {
       const message = typeof error === 'string' ? openingErrors.get(error) : undefined;
-      status.textContent = message ?? 'Não foi possível abrir o arquivo.';
-      status.hidden = false;
+      showStatus(message ?? 'Não foi possível abrir o arquivo.');
     } finally {
-      openButton.disabled = false;
-      stage.setAttribute('aria-busy', 'false');
+      opening = false;
+      updateControls();
     }
   }
 
   openButton.addEventListener('click', () => void chooseComic());
+  previousButton.addEventListener('click', () => selectPage(selectedPage - 1));
+  nextButton.addEventListener('click', () => selectPage(selectedPage + 1));
   window.addEventListener('keydown', (event) => {
-    if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'o') {
+    if (event.altKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    if (event.ctrlKey && event.key.toLowerCase() === 'o') {
       event.preventDefault();
       void chooseComic();
+      return;
     }
+    if (event.ctrlKey || opening || !comic) return;
+
+    let destination: number;
+    switch (event.key) {
+      case 'ArrowLeft':
+      case 'PageUp':
+        destination = selectedPage - 1;
+        break;
+      case 'ArrowRight':
+      case 'PageDown':
+        destination = selectedPage + 1;
+        break;
+      case 'Home':
+        destination = 0;
+        break;
+      case 'End':
+        destination = comic.pageCount - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    selectPage(destination);
   });
 }
