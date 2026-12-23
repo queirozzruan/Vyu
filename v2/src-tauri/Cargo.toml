@@ -13,6 +13,7 @@ tauri-build = { version = "2", features = [] }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 natord = "1"
+rars = { version = "0.13.6", default-features = false }
 rawzip = "0.5"
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
@@ -20,4 +21,5 @@ tauri-plugin-dialog = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
+rars = { version = "0.13.6", default-features = false, features = ["write"] }
 tempfile = "3"

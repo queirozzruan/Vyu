@@ -1,6 +1,6 @@
 # Vyu v2
 
-Leitor desktop local em Tauri v2. O primeiro marco abre um CBZ e exibe sua primeira página.
+Leitor desktop local em Tauri v2. A versão atual exibe a primeira página de quadrinhos CBZ e CBR.
 
 ## Executar
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Selecione **Abrir CBZ** ou pressione **Ctrl+O**. O leitor mostra a primeira página em ordem natural dos nomes de arquivo. As imagens podem ser JPEG, PNG, WebP ou GIF.
+Selecione **Abrir quadrinho** ou pressione **Ctrl+O**. O leitor mostra a primeira página em ordem natural dos nomes de arquivo. As imagens podem ser JPEG, PNG, WebP ou GIF. O suporte a CBR usa [rars](https://github.com/bitplane/rars), sob a licença Apache 2.0, e aceita arquivos RAR4 e RAR5 de volume único sem senha.
 
 ## Empacotar
 

@@ -1,7 +1,10 @@
+mod cbr;
 mod cbz;
+mod page;
 
 use std::{
-    io,
+    fs, io,
+    path::Path,
     sync::{Arc, Mutex},
 };
 
@@ -13,7 +16,7 @@ use tauri::{
 };
 use tauri_plugin_dialog::DialogExt;
 
-use cbz::CbzDocument;
+use self::{cbr::CbrDocument, cbz::CbzDocument, page::PageImage};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +26,8 @@ pub enum ReaderError {
     UnsupportedFormat,
     InvalidArchive,
     ArchiveTooLarge,
+    ProtectedArchive,
+    MultiVolumeArchive,
     NoPages,
     PageNotFound,
     InvalidPage,
@@ -39,9 +44,40 @@ impl From<io::Error> for ReaderError {
     }
 }
 
-struct PageImage {
-    mime: &'static str,
-    bytes: Vec<u8>,
+enum ComicDocument {
+    Cbz(CbzDocument),
+    Cbr(Box<CbrDocument>),
+}
+
+impl ComicDocument {
+    fn open(path: &Path) -> Result<Self, ReaderError> {
+        let extension = path
+            .extension()
+            .and_then(|value| value.to_str())
+            .ok_or(ReaderError::UnsupportedFormat)?;
+        if !fs::metadata(path)?.is_file() {
+            return Err(ReaderError::UnreadableFile);
+        }
+        match extension.to_ascii_lowercase().as_str() {
+            "cbz" => CbzDocument::open(path).map(Self::Cbz),
+            "cbr" => CbrDocument::open(path).map(|document| Self::Cbr(Box::new(document))),
+            _ => Err(ReaderError::UnsupportedFormat),
+        }
+    }
+
+    fn page_count(&self) -> usize {
+        match self {
+            Self::Cbz(document) => document.page_count(),
+            Self::Cbr(document) => document.page_count(),
+        }
+    }
+
+    fn read_page(&self, index: usize) -> Result<PageImage, ReaderError> {
+        match self {
+            Self::Cbz(document) => document.read_page(index),
+            Self::Cbr(document) => document.read_page(index),
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -54,7 +90,7 @@ pub struct OpenedComic {
 
 struct Session {
     id: String,
-    document: CbzDocument,
+    document: ComicDocument,
 }
 
 #[derive(Default)]
@@ -70,7 +106,7 @@ pub async fn open_comic(app: AppHandle) -> Result<Option<OpenedComic>, ReaderErr
         .file()
         .set_parent(&window)
         .set_title("Abrir quadrinho")
-        .add_filter("Quadrinhos CBZ", &["cbz", "CBZ"]);
+        .add_filter("Quadrinhos CBZ e CBR", &["cbz", "CBZ", "cbr", "CBR"]);
     async_runtime::spawn_blocking(move || {
         let Some(selection) = dialog.blocking_pick_file() else {
             return Ok(None);
@@ -83,7 +119,7 @@ pub async fn open_comic(app: AppHandle) -> Result<Option<OpenedComic>, ReaderErr
             .ok_or(ReaderError::UnreadableFile)?
             .to_string_lossy()
             .into_owned();
-        let document = CbzDocument::open(&path)?;
+        let document = ComicDocument::open(&path)?;
         let session_id = uuid::Uuid::new_v4().to_string();
         let page_count = document.page_count();
         let reader = app.state::<Arc<Reader>>();

@@ -40,6 +40,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal
       - run: rustup override set stable
       - run: npm ci
+      - if: runner.os == 'Linux'
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - run: npm run build -- --ci --bundles ${{ matrix.bundle }} -- --locked
       - uses: actions/upload-artifact@v7
         with:

@@ -1,12 +1,14 @@
 import { openComic, pageUrl } from './api';
 
 const openingErrors = new Map([
-  ['fileNotFound', 'O arquivo CBZ não foi encontrado.'],
+  ['fileNotFound', 'O arquivo não foi encontrado.'],
   ['unreadableFile', 'O Vyu não conseguiu acessar esse arquivo.'],
-  ['unsupportedFormat', 'Selecione um arquivo com extensão .cbz.'],
-  ['invalidArchive', 'Esse arquivo não é um CBZ válido ou está danificado.'],
-  ['archiveTooLarge', 'Esse CBZ contém arquivos demais para ser aberto.'],
-  ['noPages', 'Esse CBZ não contém páginas em JPEG, PNG, WebP ou GIF.'],
+  ['unsupportedFormat', 'Selecione um arquivo com extensão .cbz ou .cbr.'],
+  ['invalidArchive', 'O arquivo está danificado ou tem um formato incompatível.'],
+  ['archiveTooLarge', 'O arquivo excede o limite de tamanho ou de entradas.'],
+  ['protectedArchive', 'O Vyu ainda não abre quadrinhos protegidos por senha.'],
+  ['multiVolumeArchive', 'O Vyu ainda não abre arquivos RAR divididos em volumes.'],
+  ['noPages', 'O arquivo não contém páginas em JPEG, PNG, WebP ou GIF.'],
 ]);
 
 function getElement<T extends HTMLElement>(id: string): T {
@@ -43,7 +45,7 @@ export function mountReader(): void {
       try {
         await image.decode();
       } catch {
-        status.textContent = 'Não foi possível exibir a primeira página desse CBZ.';
+        status.textContent = 'Não foi possível exibir a primeira página do quadrinho.';
         return;
       }
 

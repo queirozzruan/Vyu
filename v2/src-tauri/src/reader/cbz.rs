@@ -1,18 +1,14 @@
-use std::{
-    fs::{self, File},
-    io::{Cursor, Read},
-    path::Path,
-};
+use std::{fs::File, io::Read, path::Path};
 
 use flate2::read::DeflateDecoder;
-use image::{ImageFormat, ImageReader};
 use rawzip::{CompressionMethod, FileReader, ZipArchive, ZipArchiveEntryWayfinder};
 
-use super::{PageImage, ReaderError};
+use super::{
+    page::{is_image_entry, PageImage, MAX_PAGE_BYTES},
+    ReaderError,
+};
 
 const MAX_ARCHIVE_ENTRIES: u64 = 10_000;
-const MAX_PAGE_BYTES: u64 = 32 * 1024 * 1024;
-const MAX_PAGE_PIXELS: u64 = 24_000_000;
 
 struct PageEntry {
     location: ZipArchiveEntryWayfinder,
@@ -27,15 +23,6 @@ pub struct CbzDocument {
 
 impl CbzDocument {
     pub fn open(path: &Path) -> Result<Self, ReaderError> {
-        if !path
-            .extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("cbz"))
-        {
-            return Err(ReaderError::UnsupportedFormat);
-        }
-        if !fs::metadata(path)?.is_file() {
-            return Err(ReaderError::UnreadableFile);
-        }
         let mut buffer = vec![0; rawzip::RECOMMENDED_BUFFER_SIZE];
         let archive = ZipArchive::from_file(File::open(path)?, &mut buffer)
             .map_err(|_| ReaderError::InvalidArchive)?;
@@ -115,51 +102,15 @@ impl CbzDocument {
             _ => return Err(ReaderError::InvalidPage),
         }
         .map_err(|_| ReaderError::InvalidPage)?;
-        if bytes.len() as u64 > MAX_PAGE_BYTES {
-            return Err(ReaderError::PageTooLarge);
-        }
-
-        let format = image::guess_format(&bytes).map_err(|_| ReaderError::InvalidPage)?;
-        let mime = match format {
-            ImageFormat::Jpeg => "image/jpeg",
-            ImageFormat::Png => "image/png",
-            ImageFormat::WebP => "image/webp",
-            ImageFormat::Gif => "image/gif",
-            _ => return Err(ReaderError::InvalidPage),
-        };
-        let (width, height) = ImageReader::with_format(Cursor::new(&bytes), format)
-            .into_dimensions()
-            .map_err(|_| ReaderError::InvalidPage)?;
-        if u64::from(width) * u64::from(height) > MAX_PAGE_PIXELS {
-            return Err(ReaderError::PageTooLarge);
-        }
-        Ok(PageImage { mime, bytes })
+        PageImage::from_bytes(bytes)
     }
-}
-
-fn is_image_entry(name: &str) -> bool {
-    let mut components = name.rsplit(['/', '\\']);
-    let Some(file_name) = components.next() else {
-        return false;
-    };
-    if file_name.starts_with('.')
-        || components.any(|part| part.starts_with('.') || part == "__MACOSX")
-    {
-        return false;
-    }
-    let Some((_, extension)) = file_name.rsplit_once('.') else {
-        return false;
-    };
-    ["jpg", "jpeg", "png", "webp", "gif"]
-        .iter()
-        .any(|supported| extension.eq_ignore_ascii_case(supported))
 }
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{Cursor, Write};
 
-    use image::{DynamicImage, Rgb, RgbImage};
+    use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
     use rawzip::ZipArchiveWriter;
 
     use super::*;
