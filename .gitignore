@@ -37,3 +37,6 @@ desktop.ini
 .idea/
 *.swp
 *.swo
+
+## Local project notes
+/SDD.md
