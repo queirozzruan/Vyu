@@ -1,4 +1,81 @@
 import './style.css';
-import { mountReader } from './reader/reader';
+import { invoke } from '@tauri-apps/api/core';
+import { element } from './dom';
+import { mountLibrary, type LibraryView } from './library/library';
+import { mountReader, type ReaderMode } from './reader/reader';
 
-mountReader();
+const libraryScreen = element('library-screen');
+const readerScreen = element('reader-screen');
+const notification = element('notification');
+const openButton = element<HTMLButtonElement>('open-comic');
+const theme = element<HTMLSelectElement>('theme');
+const settingsMode = element<HTMLSelectElement>('settings-reader-mode');
+let notificationTimer = 0;
+
+function notify(message: string): void {
+  notification.textContent = message;
+  notification.hidden = false;
+  clearTimeout(notificationTimer);
+  notificationTimer = window.setTimeout(() => { notification.hidden = true; }, 5000);
+}
+
+function preference(key: string, value: string): void {
+  void invoke('set_preference', { key, value }).catch(() => notify('Não foi possível salvar a preferência.'));
+}
+
+function setTheme(value: 'dark' | 'light'): void {
+  document.documentElement.dataset.theme = value;
+  theme.value = value;
+}
+
+function setMode(mode: ReaderMode, save = true): void {
+  settingsMode.value = mode;
+  reader.setMode(mode);
+  if (save) preference('mode', mode);
+}
+
+const library = mountLibrary({
+  onOpen: id => void reader.open(id),
+  onView: view => { library.setView(view); preference('view', view); },
+  onError: notify,
+});
+
+const reader = mountReader({
+  onShow: () => { libraryScreen.hidden = true; readerScreen.hidden = false; },
+  onClose: () => {
+    readerScreen.hidden = true;
+    libraryScreen.hidden = false;
+    openButton.focus();
+    void library.refresh();
+  },
+  onError: notify,
+  onMode: setMode,
+});
+
+openButton.addEventListener('click', () => void reader.open());
+element('settings').addEventListener('click', () => element<HTMLDialogElement>('settings-dialog').showModal());
+element('support').addEventListener('click', () => element<HTMLDialogElement>('support-dialog').showModal());
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-support]')) {
+  button.addEventListener('click', () => {
+    void invoke('open_support_link', { link: button.dataset.support }).catch(() => notify('Não foi possível abrir o link.'));
+  });
+}
+theme.addEventListener('change', () => {
+  const value = theme.value === 'light' ? 'light' : 'dark';
+  setTheme(value);
+  preference('theme', value);
+});
+settingsMode.addEventListener('change', () => setMode(settingsMode.value === 'webtoon' ? 'webtoon' : 'paged'));
+
+async function initialize(): Promise<void> {
+  const preferences = await invoke<Record<string, string>>('get_preferences').catch(() => ({}));
+  const { theme, mode, view } = preferences as Record<string, string>;
+  setTheme(theme === 'light' ? 'light' : 'dark');
+  setMode(mode === 'webtoon' ? 'webtoon' : 'paged', false);
+  const selected: LibraryView = view === 'recent' || view === 'favorites' ? view : 'collection';
+  library.setView(selected);
+  await library.refresh();
+  void library.rescan();
+}
+
+void initialize();

@@ -1,29 +1,121 @@
 <!doctype html>
-<html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Vyu</title>
-  </head>
-  <body>
-    <header class="toolbar">
-      <span class="wordmark">Vyu</span>
-      <button id="open-comic" type="button" aria-keyshortcuts="Control+O">
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vyu</title>
+</head>
+<body>
+  <header class="masthead">
+    <span class="wordmark">Vyu<span>.</span></span>
+    <div class="app-actions">
+      <button id="settings" class="button quiet" type="button">Configurações</button>
+      <button id="open-comic" class="button primary" type="button" aria-keyshortcuts="Control+O">
         Abrir quadrinho <kbd>Ctrl O</kbd>
       </button>
-    </header>
-    <main class="reader" aria-label="Leitor de quadrinhos">
-      <div id="stage" class="stage" aria-busy="false"></div>
-      <p id="status" class="status" role="status">Abra um arquivo CBZ ou CBR para começar a ler.</p>
-      <footer id="document" class="document" hidden>
+    </div>
+  </header>
+
+  <main id="library-screen" class="library">
+    <aside class="rail" aria-label="Biblioteca">
+      <nav class="library-nav" aria-label="Vistas da biblioteca">
+        <button data-view="collection" aria-current="page" type="button">Coleção</button>
+        <button data-view="recent" type="button">Recentes</button>
+        <button data-view="favorites" type="button">Favoritos</button>
+      </nav>
+      <div class="rail-actions">
+        <button id="add-folder" class="button" type="button">Adicionar pasta</button>
+        <button id="manage-folders" class="button quiet" type="button">Minhas pastas</button>
+        <button id="support" class="button quiet" type="button">Sobre o Vyu</button>
+      </div>
+    </aside>
+    <section class="collection" aria-labelledby="library-title">
+      <header class="collection-header">
+        <div>
+          <h1 id="library-title">Coleção</h1>
+          <p id="library-meta" class="book-path"></p>
+        </div>
+        <p id="library-status" class="book-path" role="status"></p>
+      </header>
+      <div id="library-content"></div>
+    </section>
+  </main>
+
+  <main id="reader-screen" class="reader" aria-label="Leitor de quadrinhos" hidden>
+    <div id="stage" class="stage" aria-busy="false" tabindex="0" aria-label="Página do quadrinho"></div>
+    <p id="reader-status" class="reader-status" role="status" hidden></p>
+    <footer id="reader-controls" class="reader-controls">
+      <div class="reader-heading">
+        <button id="back-library" class="button quiet" type="button" aria-keyshortcuts="Escape">Biblioteca</button>
         <span id="document-title" class="document-title"></span>
+      </div>
+      <div class="reader-panel">
         <nav class="page-navigation" aria-label="Navegação de páginas">
-          <button id="previous-page" type="button" aria-keyshortcuts="ArrowLeft PageUp">Anterior</button>
+          <button id="previous-page" class="button" type="button" aria-keyshortcuts="ArrowLeft PageUp">Anterior</button>
           <span id="page-count" class="page-count" aria-live="polite" aria-atomic="true"></span>
-          <button id="next-page" type="button" aria-keyshortcuts="ArrowRight PageDown">Próxima</button>
+          <button id="next-page" class="button" type="button" aria-keyshortcuts="ArrowRight PageDown">Próxima</button>
         </nav>
-      </footer>
-    </main>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+        <input id="page-slider" class="page-slider" type="range" min="1" max="1" value="1" aria-label="Ir para a página" />
+        <div class="reader-tools">
+          <select id="reader-mode" aria-label="Modo de leitura">
+            <option value="paged">Paginado</option>
+            <option value="webtoon">Webtoon</option>
+          </select>
+          <div class="zoom-tools">
+            <button id="zoom-out" class="button quiet" type="button" aria-label="Diminuir zoom">−</button>
+            <button id="zoom-value" class="button quiet" type="button" title="Restaurar zoom (0)">100%</button>
+            <button id="zoom-in" class="button quiet" type="button" aria-label="Aumentar zoom">+</button>
+          </div>
+          <button id="fit-mode" class="button quiet" type="button" aria-keyshortcuts="F">Altura</button>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <p id="notification" class="notification" role="alert" hidden></p>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog" class="dialog-header">
+      <h2 id="settings-title">Configurações</h2>
+      <button class="button quiet" type="submit">Fechar</button>
+    </form>
+    <div class="setting">
+      <label for="theme">Aparência</label>
+      <select id="theme">
+        <option value="dark">Escura</option>
+        <option value="light">Clara</option>
+      </select>
+    </div>
+    <div class="setting">
+      <label for="settings-reader-mode">Modo de leitura</label>
+      <select id="settings-reader-mode">
+        <option value="paged">Paginado</option>
+        <option value="webtoon">Webtoon</option>
+      </select>
+    </div>
+  </dialog>
+
+  <dialog id="folders-dialog" aria-labelledby="folders-title">
+    <form method="dialog" class="dialog-header">
+      <h2 id="folders-title">Minhas pastas</h2>
+      <button class="button quiet" type="submit">Fechar</button>
+    </form>
+    <ul id="folder-list" class="root-list"></ul>
+    <button id="refresh-library" class="button" type="button">Atualizar todas</button>
+  </dialog>
+
+  <dialog id="support-dialog" aria-labelledby="support-title">
+    <form method="dialog" class="dialog-header">
+      <h2 id="support-title">Sobre o Vyu</h2>
+      <button class="button quiet" type="submit">Fechar</button>
+    </form>
+    <p>Leitor de quadrinhos local criado por Ruan Queiroz.</p>
+    <div class="support-links">
+      <button class="button" type="button" data-support="author">Perfil no GitHub</button>
+      <button class="button primary" type="button" data-support="support">Apoiar o Vyu</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
 </html>

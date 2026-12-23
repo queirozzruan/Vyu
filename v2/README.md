@@ -1,6 +1,6 @@
 # Vyu v2
 
-Leitor desktop local em Tauri v2. A versão atual oferece leitura paginada de quadrinhos CBZ e CBR.
+Leitor desktop local em Tauri v2 para CBZ, CBR e PDF. A biblioteca agrupa os quadrinhos por pasta, guarda favoritos, recentes e progresso e permite retomar a leitura.
 
 ## Executar
 
@@ -11,7 +11,13 @@ npm ci
 npm run dev
 ```
 
-Selecione **Abrir quadrinho** ou pressione **Ctrl+O**. Use **Anterior**, **Próxima**, as setas ou **Page Up** e **Page Down** para navegar. **Home** e **End** levam ao início e ao fim. As páginas seguem a ordem natural dos nomes dos arquivos e podem ser JPEG, PNG, WebP ou GIF. O suporte a CBR usa [rars](https://github.com/bitplane/rars), sob a licença Apache 2.0, e aceita arquivos RAR4 e RAR5 de volume único sem senha.
+Selecione **Abrir quadrinho** ou pressione **Ctrl+O**. Para montar a biblioteca, use **Adicionar pasta**. A seção **Minhas pastas** permite atualizar o índice ou remover pastas da coleção.
+
+No leitor, escolha **Paginado** ou **Webtoon**. Use **Anterior**, **Próxima**, as setas ou **Page Up** e **Page Down** para navegar. **Home** e **End** levam ao início e ao fim. **F** alterna entre ajuste à altura e à largura. Use **+**, **−** e **0** para alterar ou redefinir o zoom. Também é possível ajustar o zoom com **Ctrl** e a roda do mouse.
+
+As imagens de CBZ e CBR podem ser JPEG, PNG, WebP ou GIF. O suporte a CBR usa [rars](https://github.com/bitplane/rars), sob a licença Apache 2.0, e aceita arquivos RAR4 e RAR5 de volume único sem senha. PDF.js e os recursos de PDF vêm no pacote para leitura offline. Temas claro e escuro estão em **Configurações**.
+
+Com o aplicativo fechado, faça backup de `vyu.db` no diretório de dados do aplicativo. O banco guarda o índice, o progresso e as preferências. Os quadrinhos ficam nas pastas que você selecionou e o cache de capas pode ser recriado.
 
 ## Empacotar
 

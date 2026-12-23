@@ -1,17 +1,18 @@
 {
   "name": "vyu-desktop",
-  "version": "2.0.0-alpha.1",
+  "version": "2.0.0-alpha.2",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "web:dev": "vite",
-    "web:build": "tsc --noEmit && vite build",
+    "web:dev": "node scripts/prepare-pdf-assets.mjs && vite",
+    "web:build": "node scripts/prepare-pdf-assets.mjs && tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.13.0"
+    "@tauri-apps/api": "^2.13.0",
+    "pdfjs-dist": "^5.7.284"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",

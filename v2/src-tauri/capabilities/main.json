@@ -1,6 +1,28 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "windows": ["main"],
-  "permissions": ["allow-open-comic"]
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-open-comic",
+    "allow-open-library-comic",
+    "allow-close-comic",
+    "allow-save-progress",
+    "allow-read-pdf-range",
+    "allow-pdf-cover-size",
+    "allow-read-pdf-cover-range",
+    "allow-save-pdf-cover",
+    "allow-library-snapshot",
+    "allow-add-folder",
+    "allow-scan-folder",
+    "allow-remove-folder",
+    "allow-update-book",
+    "allow-get-preferences",
+    "allow-set-preference",
+    "allow-open-support-link",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-destroy"
+  ]
 }

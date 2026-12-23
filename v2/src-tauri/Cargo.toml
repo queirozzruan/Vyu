@@ -1,6 +1,6 @@
 [package]
 name = "vyu"
-version = "2.0.0-alpha.1"
+version = "2.0.0-alpha.2"
 edition = "2021"
 description = "Leitor local de mangás e quadrinhos"
 authors = ["Ruan Queiroz"]
@@ -15,10 +15,13 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 natord = "1"
 rars = { version = "0.13.6", default-features = false }
 rawzip = "0.5"
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
 uuid = { version = "1", features = ["v4"] }
+walkdir = "2"
 
 [dev-dependencies]
 rars = { version = "0.13.6", default-features = false, features = ["write"] }
