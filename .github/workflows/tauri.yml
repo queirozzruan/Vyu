@@ -1,0 +1,48 @@
+name: Tauri desktop
+
+on:
+  pull_request:
+    paths: [v2/**, .github/workflows/tauri.yml]
+  push:
+    branches: [development]
+    paths: [v2/**, .github/workflows/tauri.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            bundle: deb
+          - os: windows-2025
+            bundle: nsis
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: v2
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: v2/package-lock.json
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup override set stable
+      - run: npm ci
+      - run: npm run build -- --ci --bundles ${{ matrix.bundle }} -- --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vyu-${{ matrix.bundle }}
+          path: v2/src-tauri/target/release/bundle/${{ matrix.bundle }}/*
+          if-no-files-found: error

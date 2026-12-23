@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vyu</title>
+  </head>
+  <body>
+    <header class="toolbar">
+      <span class="wordmark">Vyu</span>
+      <button id="open-comic" type="button" aria-keyshortcuts="Control+O">
+        Abrir CBZ <kbd>Ctrl O</kbd>
+      </button>
+    </header>
+    <main class="reader" aria-label="Leitor de quadrinhos">
+      <div id="stage" class="stage" aria-busy="false"></div>
+      <p id="status" class="status" role="status">Abra um arquivo CBZ para começar a ler.</p>
+      <footer id="document" class="document" hidden>
+        <span id="document-title" class="document-title"></span>
+        <span id="page-count" class="page-count"></span>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

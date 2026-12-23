@@ -1,0 +1,23 @@
+[package]
+name = "vyu"
+version = "2.0.0-alpha.1"
+edition = "2021"
+description = "Leitor local de mangás e quadrinhos"
+authors = ["Ruan Queiroz"]
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+natord = "1"
+rawzip = "0.5"
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"
