@@ -20,6 +20,8 @@ const HOLD_MS = 380;
 const DRAG_DISTANCE = 7;
 const MAGNIFICATION = 1.85;
 const ANALYSIS_SIZE = 1400;
+const OUTLINE_WIDTH = 2;
+const OUTLINE_SAMPLES = 12;
 
 export function mountPageLens(
   stage: HTMLElement,
@@ -109,21 +111,35 @@ export function mountPageLens(
       maskContext.putImageData(alpha, 0, 0);
 
       const dpi = Math.min(2, devicePixelRatio);
-      lens.width = Math.max(1, Math.round(width * dpi));
-      lens.height = Math.max(1, Math.round(height * dpi));
+      const contentWidth = Math.max(1, Math.round(width * dpi));
+      const contentHeight = Math.max(1, Math.round(height * dpi));
+      const outline = OUTLINE_WIDTH * dpi;
+      const padding = Math.ceil(outline);
+      lens.width = contentWidth + 2 * padding;
+      lens.height = contentHeight + 2 * padding;
       const sx = nativeWidth / sample.width;
       const sy = nativeHeight / sample.height;
       output.drawImage(image ?? page, target.x * sx, target.y * sy, target.width * sx, target.height * sy,
-        0, 0, lens.width, lens.height);
+        padding, padding, contentWidth, contentHeight);
       output.globalCompositeOperation = 'destination-in';
-      output.drawImage(mask, 0, 0, lens.width, lens.height);
+      output.drawImage(mask, padding, padding, contentWidth, contentHeight);
+      // The mask is black. Offset copies behind the cutout trace its silhouette.
+      output.globalCompositeOperation = 'destination-over';
+      for (let step = 0; step < OUTLINE_SAMPLES; step++) {
+        const angle = 2 * Math.PI * step / OUTLINE_SAMPLES;
+        output.drawImage(mask, padding + outline * Math.cos(angle), padding + outline * Math.sin(angle),
+          contentWidth, contentHeight);
+      }
       output.globalCompositeOperation = 'source-over';
 
       Object.assign(backdrop.style, {
         left: `${viewport.left}px`, top: `${viewport.top}px`,
         width: `${viewport.width}px`, height: `${viewport.height}px`,
       });
-      Object.assign(lens.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+      Object.assign(lens.style, {
+        left: `${left - padding / dpi}px`, top: `${top - padding / dpi}px`,
+        width: `${width + 2 * padding / dpi}px`, height: `${height + 2 * padding / dpi}px`,
+      });
       backdrop.hidden = lens.hidden = false;
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const dx = centerX - left - width / 2;
