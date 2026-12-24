@@ -220,3 +220,20 @@ dialog::backdrop { background: #0008; }
 @media (prefers-reduced-motion: reduce) {
   .reader-controls { transition: none; }
 }
+.page-lens {
+  position: fixed;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 14px;
+  outline: 1px solid var(--accent);
+  box-shadow: 0 10px 38px #0008, 0 0 0 3px var(--surface);
+  background: var(--reader);
+  animation: page-lens-in .13s ease-out;
+}
+@keyframes page-lens-in {
+  from { opacity: 0; transform: scale(.91); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-lens { animation: none; }
+}

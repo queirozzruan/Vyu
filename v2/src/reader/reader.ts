@@ -3,6 +3,7 @@ import { element, make } from '../dom';
 import { closeComic, openComic, saveProgress, type OpenedComic, type Position } from './api';
 import { openSource, type PageMedia, type PageSource } from './source';
 import { Webtoon } from './webtoon';
+import { mountPageLens } from './pageLens';
 
 export type ReaderMode = 'paged' | 'webtoon';
 type Fit = 'height' | 'width';
@@ -57,6 +58,9 @@ export function mountReader(options: {
   let saveTimer = 0;
   let saving: Promise<void> = Promise.resolve();
   let idle = 0;
+
+  const cancelLens = mountPageLens(stage, () =>
+    !webtoon && (stage.scrollWidth > stage.clientWidth || stage.scrollHeight > stage.clientHeight));
 
   function wake(): void {
     overlay.classList.remove('idle');
@@ -131,6 +135,7 @@ export function mountReader(options: {
 
   function selectPage(index: number): void {
     if (!source || index < 0 || index >= source.count) return;
+    cancelLens();
     desired = index;
     wake();
     if (webtoon) {
@@ -172,6 +177,7 @@ export function mountReader(options: {
         if (page.element instanceof HTMLCanvasElement) page.element.setAttribute('aria-label', `Página ${target + 1}`);
         const sheet = make('div', 'paged-sheet');
         sheet.append(page.element);
+        cancelLens();
         stage.replaceChildren(sheet);
         resize();
         stage.scrollTop = 0;
@@ -189,6 +195,7 @@ export function mountReader(options: {
   }
 
   function showMode(at: Position): void {
+    cancelLens();
     currentRender?.abort();
     pending = null;
     webtoon?.close();
@@ -210,6 +217,7 @@ export function mountReader(options: {
 
   async function open(id?: string): Promise<void> {
     if (opening || closing) return;
+    cancelLens();
     opening = true;
     openButton.disabled = true;
     try {
@@ -258,6 +266,7 @@ export function mountReader(options: {
   }
 
   async function clear(): Promise<void> {
+    cancelLens();
     const previousSource = source;
     const previousComic = comic;
     source = null;
@@ -297,6 +306,7 @@ export function mountReader(options: {
   }
 
   function setZoom(value: number): void {
+    cancelLens();
     zoom = Math.min(3, Math.max(.25, Math.round(value * 100) / 100));
     resize();
     updateControls();
@@ -304,6 +314,7 @@ export function mountReader(options: {
   }
 
   function toggleFit(): void {
+    cancelLens();
     fit = fit === 'height' ? 'width' : 'height';
     resize();
     updateControls();
@@ -327,22 +338,6 @@ export function mountReader(options: {
     event.preventDefault();
     setZoom(zoom + (event.deltaY < 0 ? .2 : -.2));
   }, { passive: false });
-
-  let drag: { x: number; y: number; left: number; top: number } | null = null;
-  stage.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || webtoon || (stage.scrollWidth <= stage.clientWidth && stage.scrollHeight <= stage.clientHeight)) return;
-    drag = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop };
-    stage.setPointerCapture(event.pointerId);
-    stage.classList.add('dragging');
-  });
-  stage.addEventListener('pointermove', event => {
-    if (!drag) return;
-    stage.scrollTo(drag.left + drag.x - event.clientX, drag.top + drag.y - event.clientY);
-  });
-  stage.addEventListener('lostpointercapture', () => {
-    drag = null;
-    stage.classList.remove('dragging');
-  });
 
   window.addEventListener('keydown', event => {
     if (event.altKey || event.metaKey || event.defaultPrevented) return;
