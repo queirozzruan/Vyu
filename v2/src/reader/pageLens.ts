@@ -1,5 +1,6 @@
 import { make } from '../dom';
 import { findBalloon } from './balloonMask';
+import { sharpenBalloon } from './sharpenBalloon';
 
 type Page = HTMLImageElement | HTMLCanvasElement;
 
@@ -119,10 +120,16 @@ export function mountPageLens(
       lens.height = contentHeight + 2 * padding;
       const sx = nativeWidth / sample.width;
       const sy = nativeHeight / sample.height;
-      output.drawImage(image ?? page, target.x * sx, target.y * sy, target.width * sx, target.height * sy,
+      const sourceWidth = target.width * sx;
+      const sourceHeight = target.height * sy;
+      output.imageSmoothingQuality = 'high';
+      output.drawImage(image ?? page, target.x * sx, target.y * sy, sourceWidth, sourceHeight,
         padding, padding, contentWidth, contentHeight);
       output.globalCompositeOperation = 'destination-in';
       output.drawImage(mask, padding, padding, contentWidth, contentHeight);
+      const upscale = Math.max(contentWidth / sourceWidth, contentHeight / sourceHeight);
+      const strength = Math.min(.6, .32 * Math.max(0, zoom - 1) + .35 * Math.max(0, upscale - 1));
+      sharpenBalloon(output, padding, padding, contentWidth, contentHeight, strength);
       // The mask is black. Offset copies behind the cutout trace its silhouette.
       output.globalCompositeOperation = 'destination-over';
       for (let step = 0; step < OUTLINE_SAMPLES; step++) {
