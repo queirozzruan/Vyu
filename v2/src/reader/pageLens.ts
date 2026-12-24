@@ -1,4 +1,5 @@
 import { make } from '../dom';
+import { findBalloon } from './balloonMask';
 
 type Page = HTMLImageElement | HTMLCanvasElement;
 
@@ -17,65 +18,126 @@ interface Press {
 
 const HOLD_MS = 380;
 const DRAG_DISTANCE = 7;
-const MAGNIFICATION = 2.4;
+const MAGNIFICATION = 1.85;
+const ANALYSIS_SIZE = 1400;
 
-export function mountPageLens(stage: HTMLElement, canPan: () => boolean): () => void {
-  const lens = make('canvas', 'page-lens');
-  lens.hidden = true;
+export function mountPageLens(
+  stage: HTMLElement,
+  canPan: () => boolean,
+  readableImage: (page: HTMLImageElement) => Promise<ImageBitmap>,
+): () => void {
+  const backdrop = make('div', 'balloon-backdrop');
+  const lens = make('canvas', 'balloon-cutout');
+  backdrop.hidden = lens.hidden = true;
+  backdrop.setAttribute('aria-hidden', 'true');
   lens.setAttribute('aria-hidden', 'true');
-  stage.after(lens);
-  const context = lens.getContext('2d');
+  stage.after(backdrop, lens);
   let press: Press | null = null;
   let hold = 0;
-  let frame = 0;
+  let animation: Animation | undefined;
 
   function cancel(): void {
     clearTimeout(hold);
     hold = 0;
-    cancelAnimationFrame(frame);
-    frame = 0;
+    animation?.cancel();
     const id = press?.id;
     press = null;
-    lens.hidden = true;
+    backdrop.hidden = lens.hidden = true;
     stage.classList.remove('dragging');
     if (id !== undefined && stage.hasPointerCapture(id)) stage.releasePointerCapture(id);
   }
 
-  function draw(): void {
-    frame = 0;
-    const page = press?.page;
-    if (!press || !page || !stage.contains(page) || !context) {
-      cancel();
-      return;
-    }
+  async function highlight(): Promise<void> {
+    hold = 0;
+    const gesture = press;
+    const page = gesture?.page;
+    if (!gesture || !page || !stage.contains(page)) return;
 
     const rect = page.getBoundingClientRect();
-    const viewport = stage.getBoundingClientRect();
-    const width = Math.min(330, viewport.width - 16, rect.width * MAGNIFICATION);
-    const height = Math.min(228, viewport.height - 16, rect.height * MAGNIFICATION);
-    if (width <= 0 || height <= 0) {
-      cancel();
-      return;
-    }
+    const nativeWidth = page instanceof HTMLImageElement ? page.naturalWidth : page.width;
+    const nativeHeight = page instanceof HTMLImageElement ? page.naturalHeight : page.height;
+    if (!rect.width || !rect.height || !nativeWidth || !nativeHeight) return;
+    const ratio = Math.min(1, ANALYSIS_SIZE / Math.max(nativeWidth, nativeHeight));
+    const sample = make('canvas');
+    sample.width = Math.max(1, Math.round(nativeWidth * ratio));
+    sample.height = Math.max(1, Math.round(nativeHeight * ratio));
+    const context = sample.getContext('2d', { willReadFrequently: true });
+    const output = lens.getContext('2d');
+    if (!context || !output) return;
 
-    const left = Math.max(viewport.left + 8, Math.min(press.x - width / 2, viewport.right - width - 8));
-    const top = Math.max(viewport.top + 8, Math.min(press.y - height / 2, viewport.bottom - height - 8));
-    const x = Math.max(0, Math.min(press.x - rect.left - width / (2 * MAGNIFICATION), rect.width - width / MAGNIFICATION));
-    const y = Math.max(0, Math.min(press.y - rect.top - height / (2 * MAGNIFICATION), rect.height - height / MAGNIFICATION));
-    const scaleX = (page instanceof HTMLImageElement ? page.naturalWidth : page.width) / rect.width;
-    const scaleY = (page instanceof HTMLImageElement ? page.naturalHeight : page.height) / rect.height;
-    const dpi = Math.min(2, devicePixelRatio);
-    const pixelsWide = Math.round(width * dpi);
-    const pixelsHigh = Math.round(height * dpi);
-    if (lens.width !== pixelsWide) lens.width = pixelsWide;
-    if (lens.height !== pixelsHigh) lens.height = pixelsHigh;
-    lens.style.left = `${left}px`;
-    lens.style.top = `${top}px`;
-    lens.style.width = `${width}px`;
-    lens.style.height = `${height}px`;
-    context.drawImage(page, x * scaleX, y * scaleY, width * scaleX / MAGNIFICATION,
-      height * scaleY / MAGNIFICATION, 0, 0, pixelsWide, pixelsHigh);
-    lens.hidden = false;
+    let image: ImageBitmap | undefined;
+    try {
+      context.drawImage(page, 0, 0, sample.width, sample.height);
+      let pixels: ImageData;
+      try {
+        pixels = context.getImageData(0, 0, sample.width, sample.height);
+      } catch (error) {
+        if (!(page instanceof HTMLImageElement) || !(error instanceof DOMException) || error.name !== 'SecurityError') throw error;
+        image = await readableImage(page);
+        if (press !== gesture || gesture.panning) return;
+        // Resizing clears the origin restriction left by the protocol image.
+        const width = sample.width;
+        sample.width = width;
+        context.drawImage(image, 0, 0, sample.width, sample.height);
+        pixels = context.getImageData(0, 0, sample.width, sample.height);
+      }
+
+      const scaleX = sample.width / rect.width;
+      const scaleY = sample.height / rect.height;
+      const target = findBalloon(pixels, Math.floor((gesture.startX - rect.left) * scaleX),
+        Math.floor((gesture.startY - rect.top) * scaleY), Math.min(33, Math.ceil(18 * scaleX)));
+      if (!target || press !== gesture || gesture.panning) return;
+
+      const viewport = stage.getBoundingClientRect();
+      const originalWidth = target.width / scaleX;
+      const originalHeight = target.height / scaleY;
+      const zoom = Math.min(MAGNIFICATION, (viewport.width - 36) / originalWidth, (viewport.height - 36) / originalHeight);
+      const width = originalWidth * zoom;
+      const height = originalHeight * zoom;
+      const centerX = rect.left + (target.x + target.width / 2) / scaleX;
+      const centerY = rect.top + (target.y + target.height / 2) / scaleY;
+      const left = Math.max(viewport.left + 18, Math.min(centerX - width / 2, viewport.right - width - 18));
+      const top = Math.max(viewport.top + 18, Math.min(centerY - height / 2, viewport.bottom - height - 18));
+
+      const mask = make('canvas');
+      mask.width = target.width;
+      mask.height = target.height;
+      const maskContext = mask.getContext('2d');
+      if (!maskContext) return;
+      const alpha = maskContext.createImageData(mask.width, mask.height);
+      for (let i = 0; i < target.alpha.length; i++) alpha.data[i * 4 + 3] = target.alpha[i];
+      maskContext.putImageData(alpha, 0, 0);
+
+      const dpi = Math.min(2, devicePixelRatio);
+      lens.width = Math.max(1, Math.round(width * dpi));
+      lens.height = Math.max(1, Math.round(height * dpi));
+      const sx = nativeWidth / sample.width;
+      const sy = nativeHeight / sample.height;
+      output.drawImage(image ?? page, target.x * sx, target.y * sy, target.width * sx, target.height * sy,
+        0, 0, lens.width, lens.height);
+      output.globalCompositeOperation = 'destination-in';
+      output.drawImage(mask, 0, 0, lens.width, lens.height);
+      output.globalCompositeOperation = 'source-over';
+
+      Object.assign(backdrop.style, {
+        left: `${viewport.left}px`, top: `${viewport.top}px`,
+        width: `${viewport.width}px`, height: `${viewport.height}px`,
+      });
+      Object.assign(lens.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+      backdrop.hidden = lens.hidden = false;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const dx = centerX - left - width / 2;
+        const dy = centerY - top - height / 2;
+        animation = lens.animate([
+          { transform: `translate(${dx}px, ${dy}px) scale(${1 / zoom})` },
+          { transform: 'none' },
+        ], { duration: 230, easing: 'cubic-bezier(.2,.8,.25,1)' });
+      }
+    } catch {
+      // Leave the page undisturbed when its pixels cannot be read.
+    } finally {
+      image?.close();
+    }
   }
 
   stage.addEventListener('pointerdown', event => {
@@ -92,23 +154,20 @@ export function mountPageLens(stage: HTMLElement, canPan: () => boolean): () => 
       canPan: pan, panning: false,
     };
     stage.setPointerCapture(event.pointerId);
-    if (page && context) hold = window.setTimeout(draw, HOLD_MS);
+    if (page) hold = window.setTimeout(() => void highlight(), HOLD_MS);
   });
 
   stage.addEventListener('pointermove', event => {
     if (!press || press.id !== event.pointerId) return;
     press.x = event.clientX;
     press.y = event.clientY;
-    if (!lens.hidden) {
-      if (!frame) frame = requestAnimationFrame(draw);
-      return;
-    }
+    if (!lens.hidden) return;
 
     const dx = press.x - press.startX;
     const dy = press.y - press.startY;
     if (!press.panning && Math.hypot(dx, dy) < DRAG_DISTANCE) return;
     clearTimeout(hold);
-    if (!press.canPan) return;
+    if (!press.canPan) { cancel(); return; }
     press.panning = true;
     stage.classList.add('dragging');
     stage.scrollTo(press.left - dx, press.top - dy);

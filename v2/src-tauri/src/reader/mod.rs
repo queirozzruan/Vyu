@@ -268,6 +268,21 @@ fn read_range(
 }
 
 #[tauri::command]
+pub async fn read_page_image(
+    app: AppHandle,
+    session_id: String,
+    index: usize,
+) -> Result<tauri::ipc::Response, ReaderError> {
+    async_runtime::spawn_blocking(move || {
+        let session = app.state::<Arc<Reader>>().session(&session_id)?;
+        let page = session.document.read_page(index)?;
+        Ok(tauri::ipc::Response::new(page.bytes))
+    })
+    .await
+    .map_err(|_| ReaderError::Internal)?
+}
+
+#[tauri::command]
 pub async fn read_pdf_range(
     app: AppHandle,
     session_id: String,

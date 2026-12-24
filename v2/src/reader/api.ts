@@ -29,7 +29,7 @@ export function coverUrl(id: string, revision: string): string {
   return `${convertFileSrc('cover', 'vyu')}/${id}/${revision}`;
 }
 
-export async function readPdfBytes(command: string, arguments_: Record<string, unknown>): Promise<Uint8Array<ArrayBuffer>> {
+export async function readBytes(command: string, arguments_: Record<string, unknown>): Promise<Uint8Array<ArrayBuffer>> {
   const result = await invoke<ArrayBuffer | number[]>(command, arguments_);
   return Array.isArray(result) ? Uint8Array.from(result) : new Uint8Array(result);
 }

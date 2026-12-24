@@ -3,7 +3,7 @@ import {
 } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { invoke } from '@tauri-apps/api/core';
-import { readPdfBytes } from './api';
+import { readBytes } from './api';
 import type { PageSource, PageMedia } from './source';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -88,7 +88,7 @@ async function rasterize(
 
 export async function openPdf(sessionId: string, size: number): Promise<PageSource> {
   const task = await documentFromRange(size, (start, end) =>
-    readPdfBytes('read_pdf_range', { sessionId, start, end }));
+    readBytes('read_pdf_range', { sessionId, start, end }));
   try {
     const pdf = await task.promise;
     return {
@@ -105,7 +105,7 @@ export async function openPdf(sessionId: string, size: number): Promise<PageSour
 export async function makePdfCover(id: string, revision: string): Promise<Blob> {
   const size = await invoke<number>('pdf_cover_size', { id, revision });
   const task = await documentFromRange(size, (start, end) =>
-    readPdfBytes('read_pdf_cover_range', { id, revision, start, end }));
+    readBytes('read_pdf_cover_range', { id, revision, start, end }));
   try {
     const pdf = await task.promise;
     const { element } = await rasterize(pdf, 0, 320, 480, 153_600);

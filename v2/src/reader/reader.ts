@@ -1,6 +1,6 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { element, make } from '../dom';
-import { closeComic, openComic, saveProgress, type OpenedComic, type Position } from './api';
+import { closeComic, openComic, readBytes, saveProgress, type OpenedComic, type Position } from './api';
 import { openSource, type PageMedia, type PageSource } from './source';
 import { Webtoon } from './webtoon';
 import { mountPageLens } from './pageLens';
@@ -59,8 +59,17 @@ export function mountReader(options: {
   let saving: Promise<void> = Promise.resolve();
   let idle = 0;
 
-  const cancelLens = mountPageLens(stage, () =>
-    !webtoon && (stage.scrollWidth > stage.clientWidth || stage.scrollHeight > stage.clientHeight));
+  const cancelLens = mountPageLens(
+    stage,
+    () => !webtoon && (stage.scrollWidth > stage.clientWidth || stage.scrollHeight > stage.clientHeight),
+    async page => {
+      if (!comic || page.dataset.pageIndex === undefined) throw new Error('Página indisponível.');
+      const bytes = await readBytes('read_page_image', {
+        sessionId: comic.sessionId, index: Number(page.dataset.pageIndex),
+      });
+      return createImageBitmap(new Blob([bytes]));
+    },
+  );
 
   function wake(): void {
     overlay.classList.remove('idle');

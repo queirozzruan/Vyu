@@ -9,6 +9,7 @@
     "allow-open-library-comic",
     "allow-close-comic",
     "allow-save-progress",
+    "allow-read-page-image",
     "allow-read-pdf-range",
     "allow-pdf-cover-size",
     "allow-read-pdf-cover-range",

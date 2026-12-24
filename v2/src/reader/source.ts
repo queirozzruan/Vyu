@@ -24,6 +24,7 @@ export async function openSource(comic: OpenedComic): Promise<PageSource> {
       const img = new Image();
       img.alt = `Página ${index + 1} de ${comic.title}`;
       img.draggable = false;
+      img.dataset.pageIndex = String(index);
       const abort = () => img.removeAttribute('src');
       signal?.addEventListener('abort', abort, { once: true });
       try {

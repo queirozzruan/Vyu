@@ -45,6 +45,7 @@ fn main() {
             reader::open_library_comic,
             reader::close_comic,
             reader::save_progress,
+            reader::read_page_image,
             reader::read_pdf_range,
             reader::pdf_cover_size,
             reader::read_pdf_cover_range,

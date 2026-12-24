@@ -4,6 +4,7 @@ fn main() {
         "open_library_comic",
         "close_comic",
         "save_progress",
+        "read_page_image",
         "read_pdf_range",
         "pdf_cover_size",
         "read_pdf_cover_range",
