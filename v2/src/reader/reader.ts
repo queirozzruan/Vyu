@@ -345,13 +345,14 @@ export function mountReader(options: {
   });
 
   window.addEventListener('keydown', event => {
-    if (event.altKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
-    if (event.ctrlKey && event.key.toLowerCase() === 'o') {
+    if (event.altKey || event.metaKey || event.defaultPrevented) return;
+    if (event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'o') {
       event.preventDefault();
       if (!document.querySelector('dialog[open]')) void open();
       return;
     }
     if (event.ctrlKey || opening || !source || screen.hidden || document.querySelector('dialog[open]')) return;
+    if (event.shiftKey && event.key !== '+' && event.key !== '_') return;
     if (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable]')) return;
     switch (event.key) {
       case 'ArrowLeft': case 'PageUp': selectPage(desired - 1); break;
