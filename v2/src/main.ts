@@ -11,6 +11,7 @@ const support = element('support');
 const notification = element('notification');
 const openButton = element<HTMLButtonElement>('open-comic');
 const theme = element<HTMLSelectElement>('theme');
+const themeToggle = element<HTMLButtonElement>('theme-toggle');
 const settingsMode = element<HTMLSelectElement>('settings-reader-mode');
 let notificationTimer = 0;
 
@@ -28,6 +29,10 @@ function preference(key: string, value: string): void {
 function setTheme(value: 'dark' | 'light'): void {
   document.documentElement.dataset.theme = value;
   theme.value = value;
+  const label = value === 'dark' ? 'Alternar para o tema claro' : 'Alternar para o tema escuro';
+  themeToggle.textContent = value === 'dark' ? '☼' : '☾';
+  themeToggle.title = label;
+  themeToggle.setAttribute('aria-label', label);
 }
 
 function setMode(mode: ReaderMode, save = true): void {
@@ -46,6 +51,7 @@ const reader = mountReader({
   onShow: () => {
     libraryScreen.hidden = true;
     support.hidden = true;
+    themeToggle.hidden = true;
     readerHeading.hidden = false;
     readerScreen.hidden = false;
   },
@@ -53,6 +59,7 @@ const reader = mountReader({
     readerScreen.hidden = true;
     readerHeading.hidden = true;
     support.hidden = false;
+    themeToggle.hidden = false;
     libraryScreen.hidden = false;
     openButton.focus();
     void library.refresh();
@@ -73,11 +80,12 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-support
     void invoke('open_support_link', { link: button.dataset.support }).catch(() => notify('Não foi possível abrir o link.'));
   });
 }
-theme.addEventListener('change', () => {
-  const value = theme.value === 'light' ? 'light' : 'dark';
+function changeTheme(value: 'dark' | 'light'): void {
   setTheme(value);
   preference('theme', value);
-});
+}
+theme.addEventListener('change', () => changeTheme(theme.value === 'light' ? 'light' : 'dark'));
+themeToggle.addEventListener('click', () => changeTheme(theme.value === 'dark' ? 'light' : 'dark'));
 settingsMode.addEventListener('change', () => setMode(readingMode(settingsMode.value)));
 
 async function initialize(): Promise<void> {

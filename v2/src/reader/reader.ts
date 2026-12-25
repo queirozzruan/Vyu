@@ -39,6 +39,8 @@ export function mountReader(options: {
   const counter = element('page-count');
   const previous = element<HTMLButtonElement>('previous-page');
   const next = element<HTMLButtonElement>('next-page');
+  const sidePrevious = element<HTMLButtonElement>('side-previous');
+  const sideNext = element<HTMLButtonElement>('side-next');
   const slider = element<HTMLInputElement>('page-slider');
   const zoomLabel = element<HTMLButtonElement>('zoom-value');
   const fitButton = element<HTMLButtonElement>('fit-mode');
@@ -72,7 +74,7 @@ export function mountReader(options: {
 
   const cancelLens = mountPageLens(
     stage,
-    () => !webtoon && (stage.scrollWidth > stage.clientWidth || stage.scrollHeight > stage.clientHeight),
+    () => stage.scrollWidth > stage.clientWidth || stage.scrollHeight > stage.clientHeight,
     async page => {
       if (!comic || page.dataset.pageIndex === undefined) throw new Error('Página indisponível.');
       const bytes = await readBytes('read_page_image', {
@@ -84,8 +86,12 @@ export function mountReader(options: {
 
   function wake(): void {
     overlay.classList.remove('idle');
+    screen.classList.remove('idle');
     clearTimeout(idle);
-    idle = window.setTimeout(() => overlay.classList.add('idle'), 2450);
+    idle = window.setTimeout(() => {
+      overlay.classList.add('idle');
+      screen.classList.add('idle');
+    }, 2450);
   }
 
   function firstPage(index: number): number {
@@ -101,6 +107,8 @@ export function mountReader(options: {
     if (!source) return;
     previous.disabled = desired === 0;
     next.disabled = lastPage(desired) === source.count - 1;
+    sidePrevious.disabled = previous.disabled;
+    sideNext.disabled = next.disabled;
     updateNavigationShortcuts();
     const end = lastPage(position.page);
     counter.textContent = end > position.page
@@ -337,6 +345,8 @@ export function mountReader(options: {
       if (comic && !source) {
         previous.disabled = true;
         next.disabled = true;
+        sidePrevious.disabled = true;
+        sideNext.disabled = true;
         slider.disabled = true;
         counter.textContent = '';
       }
@@ -389,7 +399,7 @@ export function mountReader(options: {
 
   function setZoom(value: number): void {
     cancelLens();
-    zoom = Math.min(3, Math.max(.25, Math.round(value * 100) / 100));
+    zoom = Math.min(4, Math.max(.25, Math.round(value * 100) / 100));
     resize();
     updateControls();
     wake();
@@ -404,6 +414,9 @@ export function mountReader(options: {
 
   function updateNavigationShortcuts(): void {
     const rightToLeft = mode === 'spread' && direction === 'rtl';
+    screen.classList.toggle('is-rtl', rightToLeft);
+    sidePrevious.textContent = rightToLeft ? '›' : '‹';
+    sideNext.textContent = rightToLeft ? '‹' : '›';
     previous.setAttribute('aria-keyshortcuts', rightToLeft ? 'ArrowRight PageUp' : 'ArrowLeft PageUp');
     next.setAttribute('aria-keyshortcuts', rightToLeft ? 'ArrowLeft PageDown' : 'ArrowRight PageDown');
   }
@@ -421,6 +434,8 @@ export function mountReader(options: {
   const goNext = () => selectPage(lastPage(desired) + 1);
   previous.addEventListener('click', goPrevious);
   next.addEventListener('click', goNext);
+  sidePrevious.addEventListener('click', goPrevious);
+  sideNext.addEventListener('click', goNext);
   slider.addEventListener('change', () => selectPage(slider.valueAsNumber - 1));
   backButton.addEventListener('click', () => void leave());
   element('zoom-in').addEventListener('click', () => setZoom(zoom + .2));

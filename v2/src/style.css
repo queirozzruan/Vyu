@@ -68,6 +68,7 @@ kbd {
 }
 .masthead-start { min-width: 0; gap: 1rem; }
 .app-actions { flex: none; }
+.theme-toggle { min-width: 36px; font-size: 1.2rem; line-height: 1; }
 .wordmark { font-size: 1.68rem; font-weight: 780; line-height: 1; letter-spacing: -.09em; }
 .button, select, input[type="search"] {
   display: inline-flex;
@@ -114,6 +115,7 @@ h2 { font-size: 1.3rem; line-height: 1.2; font-weight: 680; letter-spacing: -.03
 }
 .library-nav button:hover { background: var(--raised); }
 .library-nav button[aria-current] { color: var(--accent-ink); background: var(--accent); }
+.library-filters button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); }
 .library-filters select { min-width: 0; max-width: min(20vw, 15rem); }
 .library-filters input { width: min(22vw, 15rem); min-width: 8.5rem; font-weight: 450; }
 .library-filters input::placeholder { color: var(--muted); opacity: 1; }
@@ -145,6 +147,11 @@ h2 { font-size: 1.3rem; line-height: 1.2; font-weight: 680; letter-spacing: -.03
 .resume-title { font-size: 1.14rem; font-weight: 650; margin: .2rem 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .root-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 1.45rem 1rem; margin-bottom: 1.25rem; }
+.folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
+.folder-card { display: grid; min-width: 0; gap: .25rem; text-align: left; padding: .8rem; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); }
+.folder-card:hover { background: var(--raised); }
+.folder-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back-folders { margin-bottom: .7rem; }
 .book-card { min-width: 0; }
 .book-main { display: grid; gap: .14rem; width: 100%; text-align: left; border: 0; padding: 0; background: none; min-width: 0; }
 .cover {
@@ -182,6 +189,19 @@ h2 { font-size: 1.3rem; line-height: 1.2; font-weight: 680; letter-spacing: -.03
 .icon-button[aria-pressed="true"] { color: var(--text); }
 .reader { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; background: var(--reader); overflow: hidden; }
 .reader-viewport { position: relative; min-height: 0; }
+.side-page {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+  width: 36px;
+  padding: 0;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+#side-previous, .reader.is-rtl #side-next { left: 8px; right: auto; }
+#side-next, .reader.is-rtl #side-previous { right: 8px; left: auto; }
+.side-page:disabled, .reader.idle .side-page:not(:focus-visible):not(:hover) { opacity: 0; pointer-events: none; }
 .stage { position: relative; height: 100%; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; }
 .stage:focus-visible { outline-offset: -2px; }
 .stage.dragging { cursor: grabbing; user-select: none; }
@@ -255,6 +275,7 @@ dialog::backdrop { background: #0008; }
   .book-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 1.15rem .65rem; }
   .masthead, .masthead-start, .app-actions { gap: .3rem; }
   .masthead .button { padding-inline: .45rem; }
+  .theme-toggle { min-width: 28px; }
   .app-actions kbd { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

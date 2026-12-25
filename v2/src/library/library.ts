@@ -36,6 +36,17 @@ const empty = {
 };
 const sorter = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 const PAGE_SIZE = 72;
+const shortDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
+
+function recentDate(timestamp: number): string {
+  const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const date = new Date(timestamp);
+  const days = (day(new Date()) - day(date)) / 86_400_000;
+  if (days <= 0) return 'Hoje';
+  if (days === 1) return 'Ontem';
+  if (days < 7) return `${days} dias atrás`;
+  return shortDate.format(date);
+}
 
 function searchText(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
@@ -99,12 +110,14 @@ export function mountLibrary(options: {
   const rootList = element('folder-list');
   const scanning = element('library-status');
   const folder = element<HTMLSelectElement>('library-folder');
+  const browse = element<HTMLButtonElement>('browse-folders');
   const search = element<HTMLInputElement>('library-search');
   const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-view]')];
 
   let snapshot: Snapshot = { books: [], roots: [] };
   let view: LibraryView = 'collection';
   let visible = PAGE_SIZE;
+  let browseFolders = false;
   let busy = false;
   let request = 0;
 
@@ -114,7 +127,11 @@ export function mountLibrary(options: {
     main.setAttribute('aria-label', `Abrir ${book.title}`);
     const heading = make('strong', 'book-title', book.title);
     heading.title = book.title;
-    main.append(cover(book), heading, make('span', 'book-path', book.directoryName));
+    const details = [book.format.toUpperCase(), book.directoryName];
+    if (view === 'recent' && book.lastOpened !== null) details.push(recentDate(book.lastOpened));
+    const info = make('span', 'book-path', details.join(' · '));
+    info.title = info.textContent;
+    main.append(cover(book), heading, info);
     const bar = make('progress', 'progress');
     bar.max = 100;
     bar.value = progress(book);
@@ -154,6 +171,8 @@ export function mountLibrary(options: {
       .sort((a, b) => (b.lastOpened ?? 0) - (a.lastOpened ?? 0));
     const favorites = snapshot.books.filter(book => book.favorite);
     folder.hidden = view !== 'collection' || folder.options.length <= 2;
+    browse.hidden = view !== 'collection' || !collection.length;
+    browse.setAttribute('aria-pressed', String(browseFolders));
     const query = searchText(search.value.trim());
     if (view === 'collection' && !folder.value && !query) {
       const resume = recent.find(book => !book.seen && book.pageCount > 0);
@@ -173,6 +192,35 @@ export function mountLibrary(options: {
     const matches = query ? books.filter(book => searchText(book.title).includes(query)) : books;
     title.textContent = labels[view];
     subtitle.textContent = countTitles(matches.length);
+    if (view === 'collection' && browseFolders && !folder.value && matches.length) {
+      const totals = new Map<string, number>();
+      for (const book of matches) totals.set(book.directory, (totals.get(book.directory) ?? 0) + 1);
+      const folders = [...folder.options].filter(option => totals.has(option.value));
+      const grid = make('div', 'folder-grid');
+      for (const option of folders.slice(0, visible)) {
+        const button = action('', () => {
+          folder.value = option.value;
+          search.value = '';
+          filterBooks();
+          content.querySelector<HTMLButtonElement>('.back-folders')?.focus();
+        }, 'folder-card');
+        button.append(make('strong', '', option.textContent),
+          make('span', 'book-path', countTitles(totals.get(option.value)!)),
+          make('small', 'book-path', option.value));
+        grid.append(button);
+      }
+      content.append(grid);
+      showMore(folders.length);
+      return;
+    }
+    if (view === 'collection' && browseFolders && folder.value) {
+      title.textContent = folder.selectedOptions[0].textContent;
+      content.append(action('← Pastas', () => {
+        folder.value = '';
+        filterBooks();
+        content.querySelector<HTMLButtonElement>('.folder-card')?.focus();
+      }, 'button quiet back-folders'));
+    }
     if (!matches.length) {
       const emptyState = make('div', 'empty');
       emptyState.append(make('p', '', query ? 'Nenhum título encontrado.' : empty[view]));
@@ -209,7 +257,7 @@ export function mountLibrary(options: {
         option.title = path;
         folder.add(option);
       }
-      folder.value = directories.size > 1 && directories.has(selected) ? selected : '';
+      folder.value = directories.has(selected) ? selected : '';
       render();
       renderRoots();
     } catch {
@@ -272,6 +320,11 @@ export function mountLibrary(options: {
   for (const tab of tabs) tab.addEventListener('click', () => options.onView(tab.dataset.view as LibraryView));
   const filterBooks = () => { visible = PAGE_SIZE; render(); };
   folder.addEventListener('change', filterBooks);
+  browse.addEventListener('click', () => {
+    browseFolders = !browseFolders;
+    folder.value = '';
+    filterBooks();
+  });
   search.addEventListener('input', filterBooks);
   add.addEventListener('click', () => void scan(() => invoke('add_folder')));
   manage.addEventListener('click', () => {

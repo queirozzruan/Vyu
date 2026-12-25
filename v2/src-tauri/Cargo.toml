@@ -11,7 +11,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 natord = "1"
 rars = { version = "0.13.6", default-features = false }
 rawzip = "0.5"

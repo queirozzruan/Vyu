@@ -23,6 +23,7 @@ impl PageImage {
             ImageFormat::Png => "image/png",
             ImageFormat::WebP => "image/webp",
             ImageFormat::Gif => "image/gif",
+            ImageFormat::Bmp => "image/bmp",
             _ => return Err(ReaderError::InvalidPage),
         };
         let (width, height) = ImageReader::with_format(Cursor::new(&bytes), format)
@@ -48,7 +49,7 @@ pub fn is_image_entry(name: &str) -> bool {
     let Some((_, extension)) = file_name.rsplit_once('.') else {
         return false;
     };
-    ["jpg", "jpeg", "png", "webp", "gif"]
+    ["jpg", "jpeg", "png", "webp", "gif", "bmp"]
         .iter()
         .any(|supported| extension.eq_ignore_ascii_case(supported))
 }

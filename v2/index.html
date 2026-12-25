@@ -16,6 +16,7 @@
     </div>
     <div class="app-actions">
       <button id="support" class="button quiet" type="button">Sobre</button>
+      <button id="theme-toggle" class="button quiet theme-toggle" type="button" aria-label="Alternar para o tema claro" title="Alternar para o tema claro">☼</button>
       <button id="settings" class="button quiet" type="button">Configurações</button>
       <button id="open-comic" class="button primary" type="button" aria-keyshortcuts="Control+O">
         Abrir quadrinho <kbd>Ctrl O</kbd>
@@ -42,6 +43,7 @@
           <button data-view="favorites" type="button">Favoritos</button>
         </nav>
         <div class="library-filters">
+          <button id="browse-folders" class="button" type="button" aria-pressed="false">Pastas</button>
           <select id="library-folder" aria-label="Filtrar por pasta" hidden>
             <option value="">Todas as pastas</option>
           </select>
@@ -56,6 +58,8 @@
   <main id="reader-screen" class="reader" aria-label="Leitor de quadrinhos" hidden>
     <div class="reader-viewport">
       <div id="stage" class="stage" aria-busy="false" tabindex="0" aria-label="Página do quadrinho"></div>
+      <button id="side-previous" class="button side-page" type="button" aria-label="Página anterior" disabled>‹</button>
+      <button id="side-next" class="button side-page" type="button" aria-label="Próxima página" disabled>›</button>
     </div>
     <p id="reader-status" class="reader-status" role="status" hidden></p>
     <footer id="reader-controls" class="reader-controls">
