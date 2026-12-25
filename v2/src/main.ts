@@ -2,7 +2,7 @@ import './style.css';
 import { invoke } from '@tauri-apps/api/core';
 import { element } from './dom';
 import { mountLibrary, type LibraryView } from './library/library';
-import { mountReader, type ReaderMode } from './reader/reader';
+import { mountReader, readingMode, type ReaderMode } from './reader/reader';
 
 const libraryScreen = element('library-screen');
 const readerScreen = element('reader-screen');
@@ -50,6 +50,10 @@ const reader = mountReader({
   },
   onError: notify,
   onMode: setMode,
+  onDirection: direction => {
+    reader.setDirection(direction);
+    preference('spreadDirection', direction);
+  },
 });
 
 openButton.addEventListener('click', () => void reader.open());
@@ -65,13 +69,14 @@ theme.addEventListener('change', () => {
   setTheme(value);
   preference('theme', value);
 });
-settingsMode.addEventListener('change', () => setMode(settingsMode.value === 'webtoon' ? 'webtoon' : 'paged'));
+settingsMode.addEventListener('change', () => setMode(readingMode(settingsMode.value)));
 
 async function initialize(): Promise<void> {
   const preferences = await invoke<Record<string, string>>('get_preferences').catch(() => ({}));
-  const { theme, mode, view } = preferences as Record<string, string>;
+  const { theme, mode, view, spreadDirection } = preferences as Record<string, string>;
   setTheme(theme === 'light' ? 'light' : 'dark');
-  setMode(mode === 'webtoon' ? 'webtoon' : 'paged', false);
+  reader.setDirection(spreadDirection === 'rtl' ? 'rtl' : 'ltr');
+  setMode(readingMode(mode), false);
   const selected: LibraryView = view === 'recent' || view === 'favorites' ? view : 'collection';
   library.setView(selected);
   await library.refresh();

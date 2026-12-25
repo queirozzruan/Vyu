@@ -59,7 +59,12 @@
         <div class="reader-tools">
           <select id="reader-mode" aria-label="Modo de leitura">
             <option value="paged">Paginado</option>
+          <option value="spread">Página dupla</option>
             <option value="webtoon">Webtoon</option>
+          </select>
+          <select id="spread-direction" aria-label="Direção de leitura da página dupla" title="Direção de leitura" hidden>
+            <option value="ltr">Esq. → dir.</option>
+            <option value="rtl">Dir. → esq.</option>
           </select>
           <div class="zoom-tools">
             <button id="zoom-out" class="button quiet" type="button" aria-label="Diminuir zoom">−</button>
@@ -90,6 +95,7 @@
       <label for="settings-reader-mode">Modo de leitura</label>
       <select id="settings-reader-mode">
         <option value="paged">Paginado</option>
+        <option value="spread">Página dupla</option>
         <option value="webtoon">Webtoon</option>
       </select>
     </div>

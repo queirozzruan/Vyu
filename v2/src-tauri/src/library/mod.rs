@@ -207,7 +207,8 @@ pub fn set_preference(app: AppHandle, key: String, value: String) -> Result<(), 
     match (key.as_str(), value.as_str()) {
         ("theme", "dark" | "light")
         | ("view", "collection" | "recent" | "favorites")
-        | ("mode", "paged" | "webtoon") => library(&app).db.preference(&key, &value),
+        | ("mode", "paged" | "spread" | "webtoon")
+        | ("spreadDirection", "ltr" | "rtl") => library(&app).db.preference(&key, &value),
         _ => Err(LibraryError::InvalidPreference),
     }
 }

@@ -5,7 +5,12 @@ import { openSource, type PageMedia, type PageSource } from './source';
 import { Webtoon } from './webtoon';
 import { mountPageLens } from './pageLens';
 
-export type ReaderMode = 'paged' | 'webtoon';
+export type ReaderMode = 'paged' | 'spread' | 'webtoon';
+export function readingMode(value?: string): ReaderMode {
+  return value === 'webtoon' || value === 'spread' ? value : 'paged';
+}
+
+export type ReadingDirection = 'ltr' | 'rtl';
 type Fit = 'height' | 'width';
 
 const openingErrors = new Map([
@@ -24,6 +29,7 @@ export function mountReader(options: {
   onClose: () => void;
   onError: (message: string) => void;
   onMode: (mode: ReaderMode) => void;
+  onDirection: (direction: ReadingDirection) => void;
 }) {
   const screen = element('reader-screen');
   const stage = element('stage');
@@ -36,6 +42,7 @@ export function mountReader(options: {
   const zoomLabel = element<HTMLButtonElement>('zoom-value');
   const fitButton = element<HTMLButtonElement>('fit-mode');
   const modeButton = element<HTMLSelectElement>('reader-mode');
+  const directionButton = element<HTMLSelectElement>('spread-direction');
   const backButton = element<HTMLButtonElement>('back-library');
   const openButton = element<HTMLButtonElement>('open-comic');
   const overlay = element('reader-controls');
@@ -43,6 +50,7 @@ export function mountReader(options: {
   let comic: OpenedComic | null = null;
   let source: PageSource | null = null;
   let mode: ReaderMode = 'paged';
+  let direction: ReadingDirection = 'ltr';
   let fit: Fit = 'height';
   let zoom = 1;
   let position: Position = { page: 0, anchor: 0 };
@@ -50,7 +58,8 @@ export function mountReader(options: {
   let pending: number | null = null;
   let rendering = false;
   let currentRender: AbortController | undefined;
-  let displayed: PageMedia | null = null;
+  let displayed: { element: HTMLElement; width: number; height: number }[] = [];
+  let bookSpread: HTMLElement | undefined;
   let webtoon: Webtoon | null = null;
   let opening = false;
   let closing = false;
@@ -77,11 +86,24 @@ export function mountReader(options: {
     idle = window.setTimeout(() => overlay.classList.add('idle'), 2450);
   }
 
+  function firstPage(index: number): number {
+    return mode === 'spread' && index > 0 ? index - (index + 1) % 2 : index;
+  }
+
+  function lastPage(index: number): number {
+    if (!source || mode !== 'spread' || index === 0) return index;
+    return Math.min(firstPage(index) + 1, source.count - 1);
+  }
+
   function updateControls(): void {
     if (!source) return;
     previous.disabled = desired === 0;
-    next.disabled = desired === source.count - 1;
-    counter.textContent = `Página ${position.page + 1} de ${source.count}`;
+    next.disabled = lastPage(desired) === source.count - 1;
+    updateNavigationShortcuts();
+    const end = lastPage(position.page);
+    counter.textContent = end > position.page
+      ? `Páginas ${position.page + 1}–${end + 1} de ${source.count}`
+      : `Página ${position.page + 1} de ${source.count}`;
     slider.max = String(source.count);
     slider.value = String(desired + 1);
     slider.disabled = source.count === 1;
@@ -89,6 +111,8 @@ export function mountReader(options: {
     fitButton.textContent = fit === 'width' ? 'Largura' : 'Altura';
     fitButton.title = fit === 'width' ? 'Ajustar à altura (F)' : 'Ajustar à largura (F)';
     modeButton.value = mode;
+    directionButton.hidden = mode !== 'spread';
+    directionButton.value = direction;
   }
 
   function updatePosition(value: Position): void {
@@ -128,12 +152,16 @@ export function mountReader(options: {
   function resize(): void {
     if (webtoon) {
       webtoon.resize(webtoonWidth());
-    } else if (displayed) {
+    } else if (displayed.length) {
       const width = Math.max(1, stage.clientWidth - 24);
       const height = Math.max(1, stage.clientHeight - 24);
-      displayed.element.style.width = `${Math.round(
-        (fit === 'width' ? width : height * displayed.width / displayed.height) * zoom,
-      )}px`;
+      const combinedRatio = displayed.reduce((total, page) => total + page.width / page.height, 0);
+      const heightAtWidth = width / combinedRatio;
+      const heightAtFit = bookSpread ? Math.min(height, heightAtWidth) : height;
+      const pageHeight = (fit === 'width' ? heightAtWidth : heightAtFit) * zoom;
+      for (const page of displayed) {
+        page.element.style.width = `${pageHeight * page.width / page.height}px`;
+      }
     }
   }
 
@@ -145,6 +173,7 @@ export function mountReader(options: {
   function selectPage(index: number): void {
     if (!source || index < 0 || index >= source.count) return;
     cancelLens();
+    index = firstPage(index);
     desired = index;
     wake();
     if (webtoon) {
@@ -164,28 +193,50 @@ export function mountReader(options: {
         const target = pending;
         const requested = source;
         pending = null;
-        if (target === position.page && displayed) {
+        if (target === position.page && displayed.length && !bookSpread?.querySelector('.spread-missing')) {
           showStatus('');
           continue;
         }
         stage.setAttribute('aria-busy', 'true');
-        showStatus(`Carregando página ${target + 1}…`);
+        const end = lastPage(target);
+        const indices = target === end ? [target] : [target, end];
+        showStatus(end === target ? `Carregando página ${target + 1}…` : 'Carregando páginas…');
         const controller = new AbortController();
         currentRender = controller;
-        let page: PageMedia;
-        try {
-          page = await requested.render(target, controller.signal);
-        } catch {
-          if (!controller.signal.aborted && source === requested && desired === target) {
-            showStatus(`Não foi possível exibir a página ${target + 1}.`);
-          }
+        const results = await Promise.allSettled(indices.map(index => requested.render(index, controller.signal)));
+        if (controller.signal.aborted || source !== requested || desired !== target) continue;
+        const available = results.find((result): result is PromiseFulfilledResult<PageMedia> => result.status === 'fulfilled');
+        if (!available) {
+          showStatus(end === target ? `Não foi possível exibir a página ${target + 1}.` : 'Não foi possível exibir esta dupla.');
           continue;
         }
-        if (controller.signal.aborted || source !== requested || desired !== target) continue;
-        displayed = page;
-        if (page.element instanceof HTMLCanvasElement) page.element.setAttribute('aria-label', `Página ${target + 1}`);
+
+        displayed = results.map((result, slot) => {
+          const label = `Página ${indices[slot] + 1}`;
+          if (result.status === 'fulfilled') {
+            const page = result.value;
+            if (page.element instanceof HTMLCanvasElement) page.element.setAttribute('aria-label', label);
+            return page;
+          }
+
+          const { width, height } = available.value;
+          const missing = make('div', 'spread-missing', `${label} indisponível`);
+          missing.style.aspectRatio = `${width} / ${height}`;
+          return { element: missing, width, height };
+        });
         const sheet = make('div', 'paged-sheet');
-        sheet.append(page.element);
+        bookSpread = end === target ? undefined : make('div', 'book-spread');
+        if (bookSpread) {
+          bookSpread.classList.toggle('is-rtl', direction === 'rtl');
+          for (const page of displayed) {
+            const leaf = make('div', 'book-leaf');
+            leaf.append(page.element);
+            bookSpread.append(leaf);
+          }
+          sheet.append(bookSpread);
+        } else {
+          sheet.append(displayed[0].element);
+        }
         cancelLens();
         stage.replaceChildren(sheet);
         resize();
@@ -209,7 +260,8 @@ export function mountReader(options: {
     pending = null;
     webtoon?.close();
     webtoon = null;
-    displayed = null;
+    displayed = [];
+    bookSpread = undefined;
     stage.replaceChildren();
     stage.scrollTo(0, 0);
     showStatus('');
@@ -219,7 +271,8 @@ export function mountReader(options: {
       webtoon = new Webtoon(stage, source, updatePosition);
       webtoon.resize(webtoonWidth(), at);
     } else {
-      selectPage(at.page);
+      position = { page: firstPage(at.page), anchor: 0 };
+      selectPage(position.page);
     }
     updateControls();
   }
@@ -247,7 +300,7 @@ export function mountReader(options: {
         throw new Error('Quantidade de páginas incompatível.');
       }
       zoom = 1;
-      fit = mode === 'paged' ? 'height' : 'width';
+      fit = mode === 'webtoon' ? 'width' : 'height';
       position = { page: Math.min(source.count - 1, replacement.position.page), anchor: replacement.position.anchor };
       desired = position.page;
       showMode(position);
@@ -286,7 +339,8 @@ export function mountReader(options: {
     currentRender?.abort();
     webtoon?.close();
     webtoon = null;
-    displayed = null;
+    displayed = [];
+    bookSpread = undefined;
     stage.replaceChildren();
     showStatus('');
     await previousSource?.close().catch(() => {});
@@ -329,15 +383,32 @@ export function mountReader(options: {
     updateControls();
   }
 
-  previous.addEventListener('click', () => selectPage(desired - 1));
-  next.addEventListener('click', () => selectPage(desired + 1));
+  function updateNavigationShortcuts(): void {
+    const rightToLeft = mode === 'spread' && direction === 'rtl';
+    previous.setAttribute('aria-keyshortcuts', rightToLeft ? 'ArrowRight PageUp' : 'ArrowLeft PageUp');
+    next.setAttribute('aria-keyshortcuts', rightToLeft ? 'ArrowLeft PageDown' : 'ArrowRight PageDown');
+  }
+
+  function setDirection(value: ReadingDirection): void {
+    cancelLens();
+    direction = value;
+    bookSpread?.classList.toggle('is-rtl', direction === 'rtl');
+    directionButton.value = value;
+    updateNavigationShortcuts();
+  }
+
+  const goPrevious = () => selectPage(desired - 1);
+  const goNext = () => selectPage(lastPage(desired) + 1);
+  previous.addEventListener('click', goPrevious);
+  next.addEventListener('click', goNext);
   slider.addEventListener('change', () => selectPage(slider.valueAsNumber - 1));
   backButton.addEventListener('click', () => void leave());
   element('zoom-in').addEventListener('click', () => setZoom(zoom + .2));
   element('zoom-out').addEventListener('click', () => setZoom(zoom - .2));
   zoomLabel.addEventListener('click', () => setZoom(1));
   fitButton.addEventListener('click', toggleFit);
-  modeButton.addEventListener('change', () => options.onMode(modeButton.value === 'webtoon' ? 'webtoon' : 'paged'));
+  modeButton.addEventListener('change', () => options.onMode(readingMode(modeButton.value)));
+  directionButton.addEventListener('change', () => options.onDirection(directionButton.value === 'rtl' ? 'rtl' : 'ltr'));
   screen.addEventListener('pointermove', wake);
   screen.addEventListener('focusin', wake);
   window.addEventListener('resize', resize);
@@ -359,8 +430,10 @@ export function mountReader(options: {
     if (event.shiftKey && event.key !== '+' && event.key !== '_') return;
     if (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable]')) return;
     switch (event.key) {
-      case 'ArrowLeft': case 'PageUp': selectPage(desired - 1); break;
-      case 'ArrowRight': case 'PageDown': selectPage(desired + 1); break;
+      case 'PageUp': goPrevious(); break;
+      case 'PageDown': goNext(); break;
+      case 'ArrowLeft': (mode === 'spread' && direction === 'rtl' ? goNext : goPrevious)(); break;
+      case 'ArrowRight': (mode === 'spread' && direction === 'rtl' ? goPrevious : goNext)(); break;
       case 'Home': selectPage(0); break;
       case 'End': selectPage(source.count - 1); break;
       case 'ArrowUp': stage.scrollTop -= 100; break;
@@ -382,5 +455,5 @@ export function mountReader(options: {
     await getCurrentWindow().destroy();
   }).catch(() => {});
 
-  return { open, setMode };
+  return { open, setMode, setDirection };
 }
