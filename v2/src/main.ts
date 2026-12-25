@@ -6,6 +6,8 @@ import { mountReader, readingMode, type ReaderMode } from './reader/reader';
 
 const libraryScreen = element('library-screen');
 const readerScreen = element('reader-screen');
+const readerHeading = element('reader-heading');
+const support = element('support');
 const notification = element('notification');
 const openButton = element<HTMLButtonElement>('open-comic');
 const theme = element<HTMLSelectElement>('theme');
@@ -41,9 +43,16 @@ const library = mountLibrary({
 });
 
 const reader = mountReader({
-  onShow: () => { libraryScreen.hidden = true; readerScreen.hidden = false; },
+  onShow: () => {
+    libraryScreen.hidden = true;
+    support.hidden = true;
+    readerHeading.hidden = false;
+    readerScreen.hidden = false;
+  },
   onClose: () => {
     readerScreen.hidden = true;
+    readerHeading.hidden = true;
+    support.hidden = false;
     libraryScreen.hidden = false;
     openButton.focus();
     void library.refresh();
@@ -58,7 +67,7 @@ const reader = mountReader({
 
 openButton.addEventListener('click', () => void reader.open());
 element('settings').addEventListener('click', () => element<HTMLDialogElement>('settings-dialog').showModal());
-element('support').addEventListener('click', () => element<HTMLDialogElement>('support-dialog').showModal());
+support.addEventListener('click', () => element<HTMLDialogElement>('support-dialog').showModal());
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-support]')) {
   button.addEventListener('click', () => {
     void invoke('open_support_link', { link: button.dataset.support }).catch(() => notify('Não foi possível abrir o link.'));

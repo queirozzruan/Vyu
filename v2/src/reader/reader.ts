@@ -4,6 +4,7 @@ import { closeComic, openComic, readBytes, saveProgress, type OpenedComic, type 
 import { openSource, type PageMedia, type PageSource } from './source';
 import { Webtoon } from './webtoon';
 import { mountPageLens } from './pageLens';
+import { mountPageTurn } from './pageTurn';
 
 export type ReaderMode = 'paged' | 'spread' | 'webtoon';
 export function readingMode(value?: string): ReaderMode {
@@ -46,6 +47,7 @@ export function mountReader(options: {
   const backButton = element<HTMLButtonElement>('back-library');
   const openButton = element<HTMLButtonElement>('open-comic');
   const overlay = element('reader-controls');
+  const pageTurn = mountPageTurn(stage);
 
   let comic: OpenedComic | null = null;
   let source: PageSource | null = null;
@@ -150,6 +152,11 @@ export function mountReader(options: {
   }
 
   function resize(): void {
+    pageTurn.cancel();
+    resizePages();
+  }
+
+  function resizePages(): void {
     if (webtoon) {
       webtoon.resize(webtoonWidth());
     } else if (displayed.length) {
@@ -173,6 +180,7 @@ export function mountReader(options: {
   function selectPage(index: number): void {
     if (!source || index < 0 || index >= source.count) return;
     cancelLens();
+    pageTurn.cancel();
     index = firstPage(index);
     desired = index;
     wake();
@@ -211,6 +219,12 @@ export function mountReader(options: {
           continue;
         }
 
+        const forward = target === lastPage(position.page) + 1;
+        const backward = position.page > 0 && target === firstPage(position.page - 1);
+        const outgoing = forward ? displayed.at(-1) : displayed[0];
+        const turnPage = (forward || backward) && zoom === 1 && !stage.scrollTop && !stage.scrollLeft;
+        const rtl = mode === 'spread' && direction === 'rtl';
+
         displayed = results.map((result, slot) => {
           const label = `Página ${indices[slot] + 1}`;
           if (result.status === 'fulfilled') {
@@ -238,8 +252,11 @@ export function mountReader(options: {
           sheet.append(displayed[0].element);
         }
         cancelLens();
+        if (turnPage) {
+          pageTurn.play(outgoing?.element, forward !== rtl ? 'left' : 'right');
+        }
         stage.replaceChildren(sheet);
-        resize();
+        resizePages();
         stage.scrollTop = 0;
         stage.scrollLeft = 0;
         position = { page: target, anchor: 0 };
@@ -256,6 +273,7 @@ export function mountReader(options: {
 
   function showMode(at: Position): void {
     cancelLens();
+    pageTurn.cancel();
     currentRender?.abort();
     pending = null;
     webtoon?.close();
@@ -329,6 +347,7 @@ export function mountReader(options: {
 
   async function clear(): Promise<void> {
     cancelLens();
+    pageTurn.cancel();
     const previousSource = source;
     const previousComic = comic;
     source = null;
@@ -391,6 +410,7 @@ export function mountReader(options: {
 
   function setDirection(value: ReadingDirection): void {
     cancelLens();
+    pageTurn.cancel();
     direction = value;
     bookSpread?.classList.toggle('is-rtl', direction === 'rtl');
     directionButton.value = value;

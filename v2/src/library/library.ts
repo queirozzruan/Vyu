@@ -37,6 +37,10 @@ const empty = {
 const sorter = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 const PAGE_SIZE = 72;
 
+function searchText(value: string): string {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+}
+
 function progress(book: Book): number {
   if (book.seen) return 100;
   return book.pageCount ? Math.min(100, Math.round(100 * (book.page + 1) / book.pageCount)) : 0;
@@ -94,11 +98,12 @@ export function mountLibrary(options: {
   const manage = element<HTMLButtonElement>('manage-folders');
   const rootList = element('folder-list');
   const scanning = element('library-status');
+  const folder = element<HTMLSelectElement>('library-folder');
+  const search = element<HTMLInputElement>('library-search');
   const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-view]')];
 
   let snapshot: Snapshot = { books: [], roots: [] };
   let view: LibraryView = 'collection';
-  let directory: string | null = null;
   let visible = PAGE_SIZE;
   let busy = false;
   let request = 0;
@@ -148,56 +153,37 @@ export function mountLibrary(options: {
     const recent = snapshot.books.filter(book => book.lastOpened !== null)
       .sort((a, b) => (b.lastOpened ?? 0) - (a.lastOpened ?? 0));
     const favorites = snapshot.books.filter(book => book.favorite);
-    if (directory && !collection.some(book => book.directory === directory)) directory = null;
-
-    if (view === 'collection' && !directory) {
-      title.textContent = 'Coleção';
-      const groups = new Map<string, Book[]>();
-      for (const book of collection) {
-        const group = groups.get(book.directory);
-        if (group) group.push(book);
-        else groups.set(book.directory, [book]);
-      }
-      subtitle.textContent = countTitles(collection.length);
+    folder.hidden = view !== 'collection' || folder.options.length <= 2;
+    const query = searchText(search.value.trim());
+    if (view === 'collection' && !folder.value && !query) {
       const resume = recent.find(book => !book.seen && book.pageCount > 0);
       if (resume) {
         const banner = make('section', 'resume');
         const copy = make('div');
-        copy.append(make('h2', '', 'Continuar lendo'), make('p', '', resume.title),
+        copy.append(make('h2', '', 'Continuar lendo'), make('p', 'resume-title', resume.title),
           make('span', 'book-path', `Página ${Math.min(resume.page + 1, resume.pageCount)} de ${resume.pageCount}`));
-        banner.append(cover(resume), copy, action('Continuar', () => options.onOpen(resume.id), 'button primary'));
+        banner.append(cover(resume), copy, action('Continuar →', () => options.onOpen(resume.id), 'button'));
         content.append(banner);
       }
-      if (!groups.size) {
-        content.append(make('p', 'empty', empty.collection));
-        return;
-      }
-      const groupSection = make('section', 'folder-grid');
-      const sorted = [...groups].sort((a, b) => sorter.compare(a[1][0].directoryName, b[1][0].directoryName));
-      for (const [path, books] of sorted.slice(0, visible)) {
-        const button = action('', () => { directory = path; visible = PAGE_SIZE; render(); }, 'folder-card');
-        button.append(make('strong', '', books[0].directoryName), make('span', '', countTitles(books.length)),
-          make('small', '', path));
-        groupSection.append(button);
-      }
-      content.append(groupSection);
-      showMore(sorted.length);
-      return;
     }
 
     const books = view === 'recent' ? recent : (view === 'favorites' ? favorites
-      : collection.filter(book => book.directory === directory)).sort((a, b) => sorter.compare(a.title, b.title));
-    title.textContent = view === 'collection' ? books[0]?.directoryName ?? 'Coleção' : labels[view];
-    subtitle.textContent = countTitles(books.length);
-    if (directory) content.append(action('Voltar às pastas', () => { directory = null; visible = PAGE_SIZE; render(); }));
-    if (!books.length) {
-      content.append(make('p', 'empty', empty[view]));
+      : collection.filter(book => !folder.value || book.directory === folder.value))
+      .sort((a, b) => sorter.compare(a.title, b.title));
+    const matches = query ? books.filter(book => searchText(book.title).includes(query)) : books;
+    title.textContent = labels[view];
+    subtitle.textContent = countTitles(matches.length);
+    if (!matches.length) {
+      const emptyState = make('div', 'empty');
+      emptyState.append(make('p', '', query ? 'Nenhum título encontrado.' : empty[view]));
+      if (!query && view === 'collection') emptyState.append(action('Adicionar pasta', () => add.click(), 'button primary'));
+      content.append(emptyState);
       return;
     }
     const grid = make('div', 'book-grid');
-    for (const book of books.slice(0, visible)) grid.append(card(book));
+    for (const book of matches.slice(0, visible)) grid.append(card(book));
     content.append(grid);
-    showMore(books.length);
+    showMore(matches.length);
   }
 
   function showMore(total: number): void {
@@ -210,6 +196,20 @@ export function mountLibrary(options: {
       const result = await invoke<Snapshot>('library_snapshot');
       if (version !== request) return;
       snapshot = result;
+      const selected = folder.value;
+      const directories = new Map(result.books.filter(book => book.inCollection)
+        .map(book => [book.directory, book.directoryName]));
+      const sorted = [...directories].sort(([pathA, nameA], [pathB, nameB]) =>
+        sorter.compare(nameA, nameB) || sorter.compare(pathA, pathB));
+      const nameCounts = new Map<string, number>();
+      for (const name of directories.values()) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+      folder.replaceChildren(new Option('Todas as pastas', ''));
+      for (const [path, name] of sorted) {
+        const option = new Option(nameCounts.get(name) === 1 ? name : path, path);
+        option.title = path;
+        folder.add(option);
+      }
+      folder.value = directories.size > 1 && directories.has(selected) ? selected : '';
       render();
       renderRoots();
     } catch {
@@ -252,7 +252,8 @@ export function mountLibrary(options: {
 
   function setView(value: LibraryView): void {
     view = value;
-    directory = null;
+    folder.value = '';
+    search.value = '';
     visible = PAGE_SIZE;
     render();
   }
@@ -269,6 +270,9 @@ export function mountLibrary(options: {
   }
 
   for (const tab of tabs) tab.addEventListener('click', () => options.onView(tab.dataset.view as LibraryView));
+  const filterBooks = () => { visible = PAGE_SIZE; render(); };
+  folder.addEventListener('change', filterBooks);
+  search.addEventListener('input', filterBooks);
   add.addEventListener('click', () => void scan(() => invoke('add_folder')));
   manage.addEventListener('click', () => {
     renderRoots();

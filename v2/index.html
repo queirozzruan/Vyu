@@ -7,8 +7,15 @@
 </head>
 <body>
   <header class="masthead">
-    <span class="wordmark">Vyu<span>.</span></span>
+    <div class="masthead-start">
+      <span class="wordmark">Vyu.</span>
+      <div id="reader-heading" class="reader-heading" hidden>
+        <button id="back-library" class="button quiet" type="button" aria-keyshortcuts="Escape">← Biblioteca</button>
+        <span id="document-title" class="document-title"></span>
+      </div>
+    </div>
     <div class="app-actions">
+      <button id="support" class="button quiet" type="button">Sobre</button>
       <button id="settings" class="button quiet" type="button">Configurações</button>
       <button id="open-comic" class="button primary" type="button" aria-keyshortcuts="Control+O">
         Abrir quadrinho <kbd>Ctrl O</kbd>
@@ -17,38 +24,41 @@
   </header>
 
   <main id="library-screen" class="library">
-    <aside class="rail" aria-label="Biblioteca">
-      <nav class="library-nav" aria-label="Vistas da biblioteca">
-        <button data-view="collection" aria-current="page" type="button">Coleção</button>
-        <button data-view="recent" type="button">Recentes</button>
-        <button data-view="favorites" type="button">Favoritos</button>
-      </nav>
-      <div class="rail-actions">
-        <button id="add-folder" class="button" type="button">Adicionar pasta</button>
-        <button id="manage-folders" class="button quiet" type="button">Minhas pastas</button>
-        <button id="support" class="button quiet" type="button">Sobre o Vyu</button>
-      </div>
-    </aside>
     <section class="collection" aria-labelledby="library-title">
       <header class="collection-header">
         <div>
           <h1 id="library-title">Coleção</h1>
           <p id="library-meta" class="book-path"></p>
         </div>
-        <p id="library-status" class="book-path" role="status"></p>
+        <div class="folder-actions">
+          <button id="manage-folders" class="button quiet" type="button">Minhas pastas</button>
+          <button id="add-folder" class="button" type="button">+ Adicionar pasta</button>
+        </div>
       </header>
+      <div class="library-toolbar">
+        <nav class="library-nav" aria-label="Vistas da biblioteca">
+          <button data-view="collection" aria-current="page" type="button">Coleção</button>
+          <button data-view="recent" type="button">Recentes</button>
+          <button data-view="favorites" type="button">Favoritos</button>
+        </nav>
+        <div class="library-filters">
+          <select id="library-folder" aria-label="Filtrar por pasta" hidden>
+            <option value="">Todas as pastas</option>
+          </select>
+          <input id="library-search" type="search" placeholder="Buscar título" aria-label="Buscar título" />
+        </div>
+      </div>
+      <p id="library-status" class="book-path" role="status"></p>
       <div id="library-content"></div>
     </section>
   </main>
 
   <main id="reader-screen" class="reader" aria-label="Leitor de quadrinhos" hidden>
-    <div id="stage" class="stage" aria-busy="false" tabindex="0" aria-label="Página do quadrinho"></div>
+    <div class="reader-viewport">
+      <div id="stage" class="stage" aria-busy="false" tabindex="0" aria-label="Página do quadrinho"></div>
+    </div>
     <p id="reader-status" class="reader-status" role="status" hidden></p>
     <footer id="reader-controls" class="reader-controls">
-      <div class="reader-heading">
-        <button id="back-library" class="button quiet" type="button" aria-keyshortcuts="Escape">Biblioteca</button>
-        <span id="document-title" class="document-title"></span>
-      </div>
       <div class="reader-panel">
         <nav class="page-navigation" aria-label="Navegação de páginas">
           <button id="previous-page" class="button" type="button" aria-keyshortcuts="ArrowLeft PageUp">Anterior</button>
@@ -59,7 +69,7 @@
         <div class="reader-tools">
           <select id="reader-mode" aria-label="Modo de leitura">
             <option value="paged">Paginado</option>
-          <option value="spread">Página dupla</option>
+            <option value="spread">Página dupla</option>
             <option value="webtoon">Webtoon</option>
           </select>
           <select id="spread-direction" aria-label="Direção de leitura da página dupla" title="Direção de leitura" hidden>
