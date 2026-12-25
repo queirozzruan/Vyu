@@ -34,6 +34,7 @@ export function mountReader(options: {
 }) {
   const screen = element('reader-screen');
   const stage = element('stage');
+  const viewport = element('reader-viewport');
   const status = element('reader-status');
   const title = element('document-title');
   const counter = element('page-count');
@@ -155,7 +156,7 @@ export function mountReader(options: {
 
   function webtoonWidth(): number {
     const width = Math.max(1, stage.clientWidth - 24);
-    const height = Math.max(1, stage.clientHeight - 24);
+    const height = Math.max(1, viewport.clientHeight - 24);
     return (fit === 'width' ? Math.min(width, 1050) : Math.min(width, height * .72)) * zoom;
   }
 
@@ -169,7 +170,7 @@ export function mountReader(options: {
       webtoon.resize(webtoonWidth());
     } else if (displayed.length) {
       const width = Math.max(1, stage.clientWidth - 24);
-      const height = Math.max(1, stage.clientHeight - 24);
+      const height = Math.max(1, viewport.clientHeight - 24);
       const combinedRatio = displayed.reduce((total, page) => total + page.width / page.height, 0);
       const heightAtWidth = width / combinedRatio;
       const heightAtFit = bookSpread ? Math.min(height, heightAtWidth) : height;

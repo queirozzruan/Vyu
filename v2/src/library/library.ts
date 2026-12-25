@@ -177,7 +177,7 @@ export function mountLibrary(options: {
     if (view === 'collection' && !folder.value && !query) {
       const resume = recent.find(book => !book.seen && book.pageCount > 0);
       if (resume) {
-        const banner = make('section', 'resume');
+        const banner = make('section', 'resume glass');
         const copy = make('div');
         copy.append(make('h2', '', 'Continuar lendo'), make('p', 'resume-title', resume.title),
           make('span', 'book-path', `Página ${Math.min(resume.page + 1, resume.pageCount)} de ${resume.pageCount}`));
@@ -203,7 +203,7 @@ export function mountLibrary(options: {
           search.value = '';
           filterBooks();
           content.querySelector<HTMLButtonElement>('.back-folders')?.focus();
-        }, 'folder-card');
+        }, 'folder-card glass');
         button.append(make('strong', '', option.textContent),
           make('span', 'book-path', countTitles(totals.get(option.value)!)),
           make('small', 'book-path', option.value));
