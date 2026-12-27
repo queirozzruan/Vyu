@@ -6,9 +6,9 @@
   <title>Vyu</title>
 </head>
 <body>
-  <header class="masthead glass">
+  <header class="masthead">
     <div class="masthead-start">
-      <span class="wordmark">Vyu.</span>
+      <span class="wordmark">Vyu</span>
       <div id="reader-heading" class="reader-heading" hidden>
         <button id="back-library" class="button quiet" type="button" aria-keyshortcuts="Escape">← Biblioteca</button>
         <span id="document-title" class="document-title"></span>
@@ -25,23 +25,23 @@
   </header>
 
   <main id="library-screen" class="library">
+    <aside class="library-sidebar">
+      <nav class="library-nav" aria-label="Vistas da biblioteca">
+        <button data-view="collection" aria-current="page" type="button">Coleção</button>
+        <button data-view="recent" type="button">Recentes</button>
+        <button data-view="favorites" type="button">Favoritos</button>
+      </nav>
+      <div class="folder-actions">
+        <button id="manage-folders" class="button quiet" type="button">Minhas pastas</button>
+        <button id="add-folder" class="button" type="button">Adicionar pasta</button>
+      </div>
+    </aside>
     <section class="collection" aria-labelledby="library-title">
       <header class="collection-header">
-        <div>
-          <h1 id="library-title">Coleção</h1>
-          <p id="library-meta" class="book-path"></p>
-        </div>
-        <div class="folder-actions">
-          <button id="manage-folders" class="button quiet" type="button">Minhas pastas</button>
-          <button id="add-folder" class="button" type="button">+ Adicionar pasta</button>
-        </div>
+        <h1 id="library-title">Coleção</h1>
+        <p id="library-meta" class="book-path" aria-live="polite"></p>
       </header>
-      <div class="library-toolbar glass">
-        <nav class="library-nav" aria-label="Vistas da biblioteca">
-          <button data-view="collection" aria-current="page" type="button">Coleção</button>
-          <button data-view="recent" type="button">Recentes</button>
-          <button data-view="favorites" type="button">Favoritos</button>
-        </nav>
+      <div class="library-toolbar">
         <div class="library-filters">
           <button id="browse-folders" class="button" type="button" aria-pressed="false">Pastas</button>
           <select id="library-folder" aria-label="Filtrar por pasta" hidden>
@@ -58,11 +58,11 @@
   <main id="reader-screen" class="reader" aria-label="Leitor de quadrinhos" hidden>
     <div id="reader-viewport" class="reader-viewport">
       <div id="stage" class="stage" aria-busy="false" tabindex="0" aria-label="Página do quadrinho"></div>
-      <button id="side-previous" class="button side-page glass" type="button" aria-label="Página anterior" disabled>‹</button>
-      <button id="side-next" class="button side-page glass" type="button" aria-label="Próxima página" disabled>›</button>
+      <button id="side-previous" class="button side-page" type="button" aria-label="Página anterior" disabled>‹</button>
+      <button id="side-next" class="button side-page" type="button" aria-label="Próxima página" disabled>›</button>
     </div>
     <p id="reader-status" class="reader-status" role="status" hidden></p>
-    <footer id="reader-controls" class="reader-controls glass">
+    <footer id="reader-controls" class="reader-controls">
       <div class="reader-panel">
         <nav class="page-navigation" aria-label="Navegação de páginas">
           <button id="previous-page" class="button" type="button" aria-keyshortcuts="ArrowLeft PageUp">Anterior</button>
@@ -93,7 +93,7 @@
 
   <p id="notification" class="notification" role="alert" hidden></p>
 
-  <dialog class="glass" id="settings-dialog" aria-labelledby="settings-title">
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
     <form method="dialog" class="dialog-header">
       <h2 id="settings-title">Configurações</h2>
       <button class="button quiet" type="submit">Fechar</button>
@@ -115,7 +115,7 @@
     </div>
   </dialog>
 
-  <dialog class="glass" id="folders-dialog" aria-labelledby="folders-title">
+  <dialog id="folders-dialog" aria-labelledby="folders-title">
     <form method="dialog" class="dialog-header">
       <h2 id="folders-title">Minhas pastas</h2>
       <button class="button quiet" type="submit">Fechar</button>
@@ -124,7 +124,7 @@
     <button id="refresh-library" class="button" type="button">Atualizar todas</button>
   </dialog>
 
-  <dialog class="glass" id="support-dialog" aria-labelledby="support-title">
+  <dialog id="support-dialog" aria-labelledby="support-title">
     <form method="dialog" class="dialog-header">
       <h2 id="support-title">Sobre o Vyu</h2>
       <button class="button quiet" type="submit">Fechar</button>
